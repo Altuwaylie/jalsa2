@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>جلسة — ألعاب الجلسات الجماعية</title>
+<meta name="theme-color" content="#EBDCC1">
+<link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/css/globals.css">
+</head>
+<body>
+<main class="page home">
+  <div class="home-brand" id="brand"></div>
+  <div class="home-grid">
+    <form class="card stack home-join" id="join">
+      <h2>عندك رمز؟</h2>
+      <label class="muted" for="code">اكتب رمز الجلسة اللي عطاك إياه الهوست</label>
+      <input id="code" class="input input--code" inputmode="numeric" maxlength="6" placeholder="0000" autocomplete="off">
+      <button class="btn btn--primary btn--lg btn--block" id="goPlay" type="submit"></button>
+    </form>
+    <section class="card stack home-host">
+      <h2>أنت الهوست؟</h2>
+      <p class="muted">افتح جلسة، شارك الرمز، واختار اللعبة</p>
+      <a class="btn btn--gold btn--lg btn--block" href="/host" id="hostBtn"></a>
+    </section>
+  </div>
+  <button class="home-tv" id="goTv" type="button"></button>
+</main>
+<script src="/js/core.js"></script>
+<script src="/js/icons.js"></script>
+<script>
+  const J = Jalsa, h = J.h, $ = (id) => document.getElementById(id);
+  $('brand').append(h('h1', { class: 'logo' }, J.icon('jalsa'), h('span', { class: 'logo-text' }, 'جلسة')), h('p', null, 'السوالف عليكم والتحدي علينا'));
+  $('hostBtn').append(J.icon('mic'), 'افتح جلسة جديدة');
+  $('goPlay').append(J.icon('door'), 'ادخل');
+  $('goTv').append(J.icon('tv'), 'اعرض الجلسة على التلفزيون');
+  const code = $('code'), val = () => code.value.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660).replace(/\D/g, '');
+  $('join').onsubmit = (e) => { e.preventDefault(); if (val()) location.href = '/play?r=' + val(); else { code.focus(); J.toast('اكتب الرمز أول', 'warn'); } };
+  $('goTv').onclick = () => { location.href = val() ? '/tv#' + val() : '/tv'; };
+</script>
+</body>
+</html>

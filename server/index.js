@@ -1,0 +1,223 @@
+/**
+ * خادم «جلسة»: ملفات ثابتة + WebSocket للمزامنة الفورية بين الهوست واللاعبين والشاشة الكبيرة.
+ * التشغيل:  node server/index.js   (المنفذ من platform.config.js أو متغير PORT)
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const platform = require('../config/platform.config');
+const theme = require('../config/theme.config');
+const registry = require('./registry');
+const { attach } = require('./ws-lite');
+const { Room } = require('./room');
+const { uid } = require('./util');
+
+const ROOT = path.join(__dirname, '..');
+const PUBLIC = path.join(ROOT, 'public');
+registry.load();
+
+const rooms = new Map();
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
+};
+const PAGES = { '/': 'index.html', '/host': 'host.html', '/tv': 'tv.html', '/play': 'play.html' };
+
+function sendFile(res, file) {
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('ما لقينا هذي الصفحة'); return; }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(buf);
+  });
+}
+function inside(base, target) { const r = path.relative(base, target); return r && !r.startsWith('..') && !path.isAbsolute(r); }
+
+const server = http.createServer((req, res) => {
+  let url;
+  try { url = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); res.end(); return; }
+
+  if (url === '/healthz' || url === '/_ah/health') {                 // فحص الصحة (Cloud Run / موازنات الحمل)
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end('ok'); return;
+  }
+  if (url === '/theme.css') {
+    res.writeHead(200, { 'Content-Type': MIME['.css'], 'Cache-Control': 'no-cache' });
+    res.end(theme.toCss()); return;
+  }
+  if (url === '/api/cfg') {
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify(publicCfg())); return;
+  }
+  /* معلومات بسيطة لصفحة الانضمام: هل الغرفة موجودة، وش الفرق المتاحة، وهل فيه لعبة شغالة */
+  if (url === '/api/room') {
+    const room = rooms.get(String(new URL(req.url, 'http://x').searchParams.get('code') || ''));
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(room ? { ok: true, playing: !!room.session, game: room.session ? room.session.mod.name : null, teams: room.joinableTeams() } : { ok: false })); return;
+  }
+  /* لو الشاشة مفتوحة على localhost فالباركود لازم يحمل عنوان الجهاز على الشبكة عشان تفتحه الجوالات */
+  if (url === '/api/lan') {
+    const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '');
+    const ip = local ? Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal) : null;
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ origin: ip ? `http://${ip.address}:${server.address().port}` : null })); return;
+  }
+  if (url === '/api/games') {
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify(registry.list())); return;
+  }
+  if (url === '/config/theme.config.js') return sendFile(res, path.join(ROOT, 'config', 'theme.config.js'));
+
+  // سكربتات واجهة الألعاب فقط (*.client.js) — ملفات المعايير والأجوبة لا تقدم أبدا
+  if (url.startsWith('/games/')) {
+    const f = path.join(ROOT, url);
+    if (inside(path.join(ROOT, 'games'), f) && f.endsWith('.client.js')) return sendFile(res, f);
+    res.writeHead(403); res.end(); return;
+  }
+  if (PAGES[url]) return sendFile(res, path.join(PUBLIC, PAGES[url]));
+  const f = path.join(PUBLIC, url);
+  if (inside(PUBLIC, f)) return sendFile(res, f);
+  res.writeHead(404); res.end();
+});
+
+/* ───────── رموز الغرف ───────── */
+function newCode() {
+  const n = platform.server.roomCodeLength;
+  for (let i = 0; i < 200; i++) {
+    let c = '';
+    for (let k = 0; k < n; k++) c += Math.floor(Math.random() * 10);
+    if (!rooms.has(c)) return c;
+  }
+  throw new Error('ما قدرنا نسوي رمز غرفة');
+}
+
+function publicCfg() {
+  const titles = {};
+  for (const [id, t] of Object.entries(platform.titles.dictionary)) titles[id] = { label: t.label, icon: t.icon, color: t.color, desc: t.desc };
+  return {
+    brand: theme.brand, titles, achievements: registry.achievements(), display: platform.display,
+    games: registry.list(),
+    limits: { name: [platform.players.minNameLength, platform.players.maxNameLength], teams: [platform.teams.min, platform.teams.max], teamName: platform.teams.maxNameLength },
+  };
+}
+const out = (conn, o) => conn.send(JSON.stringify(o));
+const fail = (conn, msg) => out(conn, { t: 'error', msg });
+const welcomePlayer = (conn, room, p) => out(conn, { t: 'welcome', role: 'player', code: room.code, playerId: p.id, token: p.token, cfg: publicCfg() });
+function askHost(conn, room, msg) {
+  try { room.requestJoin(conn, msg.name, msg.teamId); } catch (e) { return fail(conn, e.message); }
+  out(conn, { t: 'join:pending', code: room.code, playing: !!room.session });
+}
+
+/* ───────── توجيه الرسائل ───────── */
+function route(conn, msg) {
+  const meta = conn.meta;
+  if (meta && meta.room) {
+    const room = rooms.get(meta.room);
+    if (!room) { fail(conn, 'الجلسة خلصت'); conn.close(1000); return; }
+    room.lastActive = Date.now();
+    if (meta.role === 'host' && msg.t.startsWith('h:')) {
+      try { room.handleHost(msg); } catch (e) { fail(conn, e.message); }
+    } else if (meta.role === 'player' && msg.t.startsWith('p:')) {
+      const p = room.players.get(meta.pid);
+      if (p) room.handlePlayer(p, msg);
+    }
+    return;
+  }
+
+  switch (msg.t) {
+    case 'host:create': {
+      const room = new Room(newCode(), platform);
+      rooms.set(room.code, room);
+      room.onAccept = (c, p) => { room.attachPlayer(p, c); welcomePlayer(c, room, p); };
+      room.attachHost(conn);
+      out(conn, { t: 'welcome', role: 'host', code: room.code, hostToken: room.hostToken, cfg: publicCfg() });
+      room.broadcast();
+      break;
+    }
+    case 'host:resume': {
+      const room = rooms.get(String(msg.code));
+      if (!room || room.hostToken !== msg.hostToken) return fail(conn, 'الجلسة السابقة ما عادت موجودة');
+      room.attachHost(conn);
+      out(conn, { t: 'welcome', role: 'host', code: room.code, hostToken: room.hostToken, cfg: publicCfg() });
+      room.broadcast();
+      break;
+    }
+    case 'tv:join': {
+      const room = rooms.get(String(msg.code));
+      if (!room) return fail(conn, 'رمز الغرفة غلط، تأكد منه');
+      room.attachTv(conn);
+      out(conn, { t: 'welcome', role: 'tv', code: room.code, cfg: publicCfg() });
+      room.broadcast();
+      break;
+    }
+    case 'player:cancel': {                                                // اللاعب تراجع عن طلبه
+      for (const room of rooms.values()) if (conn.joinReq && room.requests.has(conn.joinReq)) room.dropRequest(conn);
+      break;
+    }
+    case 'player:request':                                                 // من باركود الشاشة: دايم ينتظر قبول الهوست
+    case 'player:join': {
+      const room = rooms.get(String(msg.code));
+      if (!room) return fail(conn, 'رمز الغرفة غلط، تأكد منه');
+      let p = msg.token ? [...room.players.values()].find((x) => x.token === msg.token) : null;
+      if (!p) {
+        if (msg.t === 'player:request' || room.phase === 'game') return askHost(conn, room, msg);   // واللعبة شغالة: أي لاعب جديد يحتاج قبول
+        try { p = room.addPlayer(msg.name, msg.teamId); } catch (e) { return fail(conn, e.message); }
+      }
+      room.attachPlayer(p, conn);
+      welcomePlayer(conn, room, p);
+      room.broadcast();
+      break;
+    }
+    default: break;
+  }
+}
+
+attach(server, (conn) => {
+  let count = 0, windowStart = Date.now();
+  conn.on('message', (raw) => {
+    const now = Date.now();
+    if (now - windowStart > 1000) { windowStart = now; count = 0; }
+    if (++count > 60 || raw.length > 4096) return;
+    let msg;
+    try { msg = JSON.parse(raw); } catch (e) { return; }
+    if (!msg || typeof msg.t !== 'string') return;
+    if (msg.t === 'ping') { conn.send('{"t":"pong"}'); return; }
+    try { route(conn, msg); } catch (e) { console.error('[route]', e); fail(conn, 'صار خطأ، جرب مرة ثانية'); }
+  });
+});
+
+/* تنظيف الغرف الخاملة */
+setInterval(() => {
+  const limit = platform.server.roomIdleMinutes * 60000;
+  for (const [code, room] of rooms) {
+    if (!room.hasConnections() && Date.now() - room.lastActive > limit) {
+      if (room.session) room.session.dispose();
+      rooms.delete(code);
+    }
+  }
+}, 60000).unref();
+
+/* خلف موازن Google (Cloud Run): مهلات keep-alive أطول من مهلة الموازن حتى لا تقطع الاتصالات بلا سبب */
+server.keepAliveTimeout = 620000;
+server.headersTimeout = 625000;
+
+if (require.main === module) {
+  const HOST = process.env.HOST || '0.0.0.0';                          // Cloud Run يتطلب الاستماع على كل الواجهات
+  server.listen(platform.server.port, HOST, () => {
+    console.log(`\n  جلسة تعمل على  http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${platform.server.port}\n`);
+    console.log('   الهوست:  /host      الشاشة الكبيرة:  /tv      اللاعبون:  /play\n');
+  });
+
+  /* إيقاف لطيف عند SIGTERM (Cloud Run يمنح ~10 ثوان): ينهي المؤقتات ويغلق الاتصالات ثم يخرج.
+     العملاء يعيدون الاتصال تلقائيا بالرمز، لكن الغرف في الذاكرة فقط (انظر README: نسخة واحدة max-instances=1). */
+  const shutdown = (sig) => {
+    console.log(`[${sig}] إيقاف…`);
+    for (const room of rooms.values()) { try { if (room.session) room.session.dispose(); } catch (e) { /* تجاهل */ } }
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 8000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
+module.exports = { server, rooms };

@@ -15,7 +15,7 @@ const mods = registry.list().map((g) => registry.get(g.id));
 
 test('كل لعبة لها ألقاب عامة وخاصة', () => {
   for (const m of mods) {
-    assert.ok(m.rules.titles.round.length && m.rules.titles.game.length, `${m.name}: بدون ألقاب عامة`);
+    assert.ok(m.rules.titles.game.length && (m.rules.titles.round.length || m.id === 'mafia'), `${m.name}: بدون ألقاب عامة`);
     assert.ok(m.rules.achievements.length, `${m.name}: بدون ألقاب خاصة`);
   }
 });

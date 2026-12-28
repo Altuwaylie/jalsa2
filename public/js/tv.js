@@ -136,7 +136,7 @@
       let z = 1;
       el.style.zoom = '';
       const box = el.classList.contains('guide--tv') || el.classList.contains('join-panel') ? main : el;
-      const over = () => (box === main ? el.getBoundingClientRect().height > main.clientHeight + 2 || main.scrollHeight > main.clientHeight + 26 : el.scrollHeight > el.clientHeight + (el.querySelector('.rank') ? 2 : 26));
+      const over = () => (box === main ? el.getBoundingClientRect().height > main.clientHeight + 2 || main.scrollHeight > main.clientHeight + 26 : el.scrollHeight > el.clientHeight + (el.querySelector('.rank,[data-fit]') ? 2 : 26));
       while (over() && z > 0.45) { z -= 0.05; el.style.zoom = z; }
     });
   }

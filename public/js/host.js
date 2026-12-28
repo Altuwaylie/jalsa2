@@ -13,7 +13,17 @@
 
   /* كل قسم ينرسم من جديد فقط لما تتغير بياناته، فما تضيع ضغطة ولا يرمش شي */
   const slots = {};
-  const order = ['head', 'coach', 'requests', 'gamePanel', 'guide', 'main', 'tour', 'result', 'players', 'games', 'titles'];
+  const order = ['head', 'coach', 'requests', 'gamePanel', 'main', 'live', 'guide', 'tour', 'result', 'players', 'games', 'titles', 'room'];
+  const SIDE = ['players', 'titles', 'room'], TOP = ['head', 'coach', 'requests'];
+
+  /* ───────── نوع الجهاز: جوال (تبويبات وأزرار ثابتة تحت)، تابلت، كمبيوتر. الترتيب في globals.css حسب body[data-device] ───────── */
+  const deviceOf = () => { const w = innerWidth, touch = matchMedia('(pointer:coarse)').matches; return w < 700 || (touch && innerHeight < 480) ? 'phone' : w < 1100 || (touch && w < 1400) ? 'tablet' : 'pc'; };
+  let device = deviceOf(), tab = 'play', lastPhase = '';
+  const phone = () => device === 'phone';
+  addEventListener('resize', () => { const d = deviceOf(); if (d !== device) { device = d; if (J.state) render(J.state); } });
+  const setTab = (t) => { tab = t; document.body.dataset.tab = t; [...nav.children].forEach((b) => { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', String(b.dataset.t === t)); }); scrollTo(0, 0); };
+  const TABS = [['play', 'play', 'اللعب'], ['people', 'users', 'اللاعبين'], ['room', 'qr', 'الجلسة']];
+  const nav = h('nav', { class: 'host-nav', role: 'tablist' }, TABS.map(([t, icon, label]) => h('button', { type: 'button', role: 'tab', 'data-t': t, onclick: () => { J.sfx.play('tap'); setTab(t); } }, J.icon(icon), h('span', null, label), h('b'))));
   const coach = J.ui.coach('host');
   function put(name, sig, build) {
     const s = slots[name] || (slots[name] = h('div', { class: 'host-slot' }));
@@ -23,15 +33,37 @@
     if (build) { const el = build(); if (el) s.append(...[el].flat().filter(Boolean)); }
   }
 
+  const newRoom = async () => { if (await J.dialog({ title: 'تفتح جلسة جديدة؟', text: 'هذي الجلسة بتتقفل عندك.', ok: 'افتح جديدة', danger: true })) { localStorage.removeItem(KEY); location.href = '/host'; } };
+  const share = async (code) => { const url = J.joinUrl(code); if (navigator.share) { try { await navigator.share({ title: 'جلسة', text: 'ادخل معنا، رمز الجلسة ' + code, url }); return; } catch (e) { if (e.name === 'AbortError') return; } } J.copy(url); };
   function header(st) {
     const code = st.room.code;
+    if (phone()) return h('div', { class: 'host-bar' }, J.icon('jalsa'), h('span', { class: 'muted' }, 'الرمز'), h('b', { class: 'room-code grow' }, code), btn('btn--sm btn--primary', 'send', 'ادع الشلة', { onclick: () => share(code) }));
     return h('div', { class: 'host-head card' },
       J.logo('لوحة الهوست'),
       h('div', { class: 'host-code' }, h('span', { class: 'muted' }, 'رمز الجلسة'), h('b', { class: 'room-code' }, code)),
       h('div', { class: 'row host-links' },
         h('a', { class: 'btn btn--gold btn--sm', href: J.tvUrl(code), target: '_blank', rel: 'noopener' }, J.icon('tv'), 'شاشة التلفزيون'),
         btn('btn--sm', 'link', 'انسخ رابط الدخول', { onclick: () => J.copy(J.joinUrl(code)) }),
-        btn('btn--sm btn--ghost', 'plus', 'جلسة جديدة', { onclick: async () => { if (await J.dialog({ title: 'تفتح جلسة جديدة؟', text: 'هذي الجلسة بتتقفل عندك.', ok: 'افتح جديدة', danger: true })) { localStorage.removeItem(KEY); location.href = '/host'; } } })));
+        btn('btn--sm btn--ghost', 'plus', 'جلسة جديدة', { onclick: newRoom })));
+  }
+  /** تبويب «الجلسة» بالجوال: الباركود والروابط */
+  function roomCard(st) {
+    const code = st.room.code;
+    return h('div', { class: 'card stack center host-room' }, h('div', { class: 'h2' }, 'خلهم يمسحون ويدخلون'), J.qr(J.qrUrl(code)), h('b', { class: 'room-code' }, code),
+      btn('btn--primary btn--block', 'send', 'أرسل رابط الدخول', { onclick: () => share(code) }), h('a', { class: 'btn btn--gold btn--block', href: J.tvUrl(code), target: '_blank', rel: 'noopener' }, J.icon('tv'), 'افتح شاشة التلفزيون'), btn('btn--block', 'plus', 'جلسة جديدة', { onclick: newRoom }));
+  }
+
+  /* ───────── وش يصير الحين: نفس اللي على الشاشة الكبيرة، عشان الهوست يعرف الدور عند مين وكل شي بدون ما يلف راسه ───────── */
+  function live(st) {
+    const g = st.game, mod = g && J.games[g.id], s = slots.live;
+    if (!g || !mod || !mod.tv || mod.hostLive === false || !g.view || (g.stage !== 'play' && g.stage !== 'reveal')) { put('live', null, null); return; }
+    const key = `live:${g.id}:${g.round}:${g.stage}`;
+    if (s.__sig !== key) {
+      s.textContent = ''; s.__sig = key;
+      s.__box = h('div', { class: 'live-in tv-stage' });
+      s.append(h('div', { class: 'card live' }, h('h3', null, J.icon('eye'), 'وش يصير الحين'), s.__box));
+    }
+    mod.tv(s.__box, { view: g.view, game: g, state: st, me: null, act: () => {}, cfg: J.cfg });
   }
 
   /* ───────── طلبات الدخول: دايم فوق وواضحة، وما توقف اللعبة ───────── */
@@ -86,7 +118,7 @@
     if (r.players.length || r.teams.length > 1) card.append(grid);
     if (pick) {
       card.append(h('button', { class: 'switch' + (pick.free ? ' on' : ''), role: 'switch', 'aria-checked': String(pick.free), onclick: () => send({ t: 'h:pickFree', value: !pick.free }) }, h('i'), h('span', null, 'اللاعبين يقدرون يغيرون فريقهم بعد ما ينضمون')),
-        h('div', { class: 'row' }, btn('btn--primary btn--lg grow', 'play', 'ابدا اللعبة', { disabled: free.some((p) => p.online), onclick: () => send({ t: 'h:pickStart' }) }),
+        h('div', { class: 'row act-bar' }, btn('btn--primary btn--lg grow', 'play', 'ابدا اللعبة', { disabled: free.some((p) => p.online), onclick: () => send({ t: 'h:pickStart' }) }),
           free.length ? btn('btn--lg', 'shuffle', 'وزع الباقين عشوائي', { onclick: () => send({ t: 'h:pickFill' }) }) : null, btn('btn--ghost', 'x', 'رجوع', { onclick: () => send({ t: 'h:pickCancel' }) })));
     } else if (lobby) card.append(h('button', { class: 'switch' + (r.allowRename ? ' on' : ''), role: 'switch', 'aria-checked': String(r.allowRename), onclick: () => send({ t: 'h:allowRename', value: !r.allowRename }) }, h('i'), h('span', null, 'اللاعبين يقدرون يغيرون أسماءهم')));
     return card;
@@ -108,7 +140,7 @@
           h('span', { class: 'grow' }, h('b', null, g.name), h('span', { class: 'game-meta' }, few ? `تحتاج ${g.minPlayers} لاعبين على الأقل` : g.needsTeams ? 'فرق: كل واحد يختار فريقه قبلها' : 'كل واحد لحاله')),
           h('span', { class: 'tour-no' }, at < 0 ? '' : tourMix ? J.icon('check') : at + 1));
       })),
-      h('div', { class: 'row' },
+      h('div', { class: 'row act-bar' },
         btn('btn--primary btn--lg grow', 'play', n < 2 ? 'اختار لعبتين أو أكثر' : n === 2 ? 'ابدا الجولة (لعبتين)' : `ابدا الجولة (${n} ألعاب)`, { disabled: n < 2, onclick: () => { send({ t: 'h:startTour', games: tourSel, mix: tourMix }); tourSel = null; } }),
         btn('btn--lg', tourMix ? 'pencil' : 'shuffle', tourMix ? 'أرتبها بنفسي' : 'خلها مفاجأة', { onclick: () => { tourMix = !tourMix; setTour([...tourSel]); } }),
         btn('btn--ghost', 'x', 'رجوع', { onclick: () => setTour(null) })));
@@ -116,7 +148,7 @@
   function tourPanel(t) {
     const done = t.stage === 'done', end = async () => { if (await J.dialog({ title: 'تنهي الجولة؟', text: t.played ? 'بتطلع النتيجة النهائية بالألعاب اللي خلصت.' : 'ما خلصت ولا لعبة، فبترجعون لصفحة الألعاب.', ok: 'أنه الجولة', danger: true })) send({ t: 'h:tourEnd' }); };
     return h('div', { class: 'card stack' },
-      h('div', { class: 'row' }, done ? btn('btn--primary btn--lg grow', 'exit', 'ارجع لصفحة الألعاب', { onclick: () => send({ t: 'h:tourClose' }) }) : [
+      h('div', { class: 'row act-bar' }, done ? btn('btn--primary btn--lg grow', 'exit', 'ارجع لصفحة الألعاب', { onclick: () => send({ t: 'h:tourClose' }) }) : [
         btn('btn--primary btn--lg grow', t.stage === 'standing' ? 'play' : 'skip', t.stage === 'standing' ? 'ابدا اللعبة الجاية' : 'تخط العرض', { onclick: () => send({ t: 'h:tourNext' }) }),
         btn('', 'skip', 'تخط هذي اللعبة', { onclick: () => send({ t: 'h:tourSkip' }) }), btn('btn--ghost', 'exit', 'أنه الجولة', { onclick: end })]),
       J.ui.tour(t));
@@ -144,9 +176,9 @@
       h('div', { class: 'row' }, h('div', { class: 'ic-badge' }, J.icon(g.icon)), h('div', { class: 'grow' }, h('div', { class: 'h2' }, g.name), h('div', { class: 'muted' }, g.stage === 'final' ? 'خلصت اللعبة' : `الجولة ${g.round} من ${g.totalRounds}`))));
     if (g.activeCount < g.minPlayers && g.stage !== 'final') card.append(h('div', { class: 'note note--warn' }, J.icon('alert'), `المتصلين ${g.activeCount} بس، واللعبة تحتاج ${g.minPlayers}. انتظرهم أو أنه اللعبة`));
     if (g.view && g.view.progress && g.view.progress.length && g.stage === 'play') card.append(J.statusRow(g.view.progress));
-    const btns = h('div', { class: 'row' });
+    const btns = h('div', { class: 'row act-bar' });
     if (g.stage === 'intro') btns.append(btn('btn--primary btn--lg grow', 'play', g.guide ? `الكل فهم؟ نبدا (${g.ready.length}/${g.activeCount})` : 'ابدا الجولة', { onclick: () => send({ t: 'h:skipIntro' }) }));
-    if (g.stage === 'play') btns.append(btn('btn--lg grow', 'skip', 'كمل للمرحلة اللي بعدها', { onclick: () => send({ t: 'h:forceEnd' }) }));
+    if (g.stage === 'play') btns.append(btn('btn--lg grow', 'skip', (g.view && g.view.skipLabel) || (phone() ? 'كمل للي بعدها' : 'كمل للمرحلة اللي بعدها'), { disabled: !!(g.view && g.view.noSkip), onclick: () => send({ t: 'h:forceEnd' }) }));
     if (g.stage === 'reveal') btns.append(btn('btn--primary btn--lg grow', g.isLast ? 'trophy' : 'play', g.isLast ? 'اعرض النتيجة النهائية' : 'الجولة الجاية', { onclick: () => send({ t: 'h:next' }) }));
     btns.append(btn(g.stage === 'final' ? 'btn--primary btn--lg grow' : 'btn--ghost btn--quit', 'exit', g.stage === 'final' ? (t ? (lastGame ? 'نتيجة الجولة النهائية' : 'ترتيب الجولة') : 'ارجع واختار لعبة ثانية') : 'أنه اللعبة', { onclick: async () => { if (g.stage === 'final' || await J.dialog({ title: 'تنهي اللعبة؟', text: t ? 'ما بتنحسب هذي اللعبة في الجولة، وتكملون الباقي.' : 'بترجعون لصفحة الألعاب، ونقاط الجلسة تبقى محفوظة.', ok: 'أنه اللعبة', danger: true })) send({ t: 'h:endGame' }); } }));
     card.append(btns);
@@ -154,9 +186,19 @@
   }
 
   function render(st) {
-    if (!slots.head) { root.textContent = ''; order.forEach((n) => root.append(n === 'coach' ? coach : (slots[n] = h('div', { class: 'host-slot' })))); }
+    if (!slots.head) { root.textContent = '';
+      const main = h('div', { class: 'host-main' }), side = h('div', { class: 'host-side' });
+      order.forEach((n, i) => { const el = n === 'coach' ? coach : (slots[n] = h('div', { class: 'host-slot host-slot--' + n })); el.style.order = i; (TOP.includes(n) ? root : SIDE.includes(n) ? side : main).append(el); });
+      root.append(main, side); document.body.append(nav); setTab('play');
+    }
+    document.body.dataset.device = device;
+    const phase = st.game ? 'g' + st.game.id : st.room.pick ? 'pick' : st.room.tour ? 'tour' + st.room.tour.i : 'lobby';
+    document.body.dataset.phase = st.game ? 'game' : st.room.pick ? 'pick' : st.room.tour ? 'tour' : 'lobby';
+    if (phase !== lastPhase) { lastPhase = phase; if (tab !== 'play') setTab('play'); }
+    nav.children[1].lastChild.textContent = st.room.players.length || '';
     const g = st.game, r = st.room;
-    put('head', r.code, () => header(st));
+    put('head', [r.code, phone()], () => header(st));
+    put('room', [r.code, J.origin], phone() ? () => roomCard(st) : null);
     coach.sync(st);
     put('requests', [st.requests, st.joinTeams, r.teams], st.requests.length ? () => requests(st) : null);
     const mod = g && J.games[g.id];
@@ -165,8 +207,9 @@
       if (s.__sig !== 'live') { s.textContent = ''; s.__key = null; s.__sig = 'live'; }
       mod.host(s, { view: g.view, game: g, state: st, act: J.hostAct, cfg: J.cfg });      // لوحة اللعبة (قبول/رفض) فوق باقي التحكم
     } else put('gamePanel', null, null);
+    live(st);
     put('guide', g && [g.id, g.deadline], g && g.guide ? () => J.ui.guide(g) : g && g.notice ? () => J.ui.notice(g) : null);
-    put('main', g && [g.id, g.stage, g.round, g.totalRounds, g.activeCount, g.ready, g.view && g.view.progress, r.players, r.tour && r.tour.i], g ? () => gameMain(st) : null);
+    put('main', g && [g.id, g.stage, g.round, g.totalRounds, g.activeCount, g.ready, g.view && [g.view.progress, g.view.skipLabel, g.view.noSkip], r.players, r.tour && r.tour.i, phone()], g ? () => gameMain(st) : null);
     put('result', g && [g.stage, g.round, r.players, r.teams, r.achievements], g && g.stage === 'reveal' ? () => h('div', { class: 'card' }, J.ui.roundResult(g.roundResult, null, g.id)) : g && g.stage === 'final' ? () => h('div', { class: 'card' }, J.ui.final(g.final, g)) : null);
     put('tour', [J.ui.tourKey && r.tour && J.ui.tourKey(r), r.tour && r.tour.stage], !g && r.tour && !r.pick ? () => tourPanel(r.tour) : null);
     put('players', [!!g, r.players, r.teams, r.teamCount, r.allowRename, r.pick, !!r.tour], () => players(st));

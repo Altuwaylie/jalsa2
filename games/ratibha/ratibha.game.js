@@ -152,11 +152,10 @@ module.exports = {
           progress: S.roster.map((id) => ({ id, done: S.done.has(id) })),
         };
         const mine = role === 'player' && S.roster.includes(pid);
-        if (S.hintShown && (role === 'tv' || !S.done.has(pid))) v.hint = S.item.hint;
+        if (S.stage === 'play' && S.hintShown && (role === 'tv' || !S.done.has(pid))) v.hint = S.item.hint;
         if (mine) v.me = { done: S.done.has(pid), attempts: S.attempts.get(pid) || 0 };
         if (S.stage === 'reveal') {
           v.word = S.item.word;
-          v.hint = S.item.hint;
           v.ranking = S.ranking;
           v.unfinished = S.unfinished;
           v.acceptedWords = [...S.accepted.values()].map((a) => ({ text: a.text, kind: a.kind }));

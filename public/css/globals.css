@@ -681,3 +681,66 @@ body.tv .pick-teams{grid-template-columns:repeat(var(--n),1fr);gap:1.4vw}
 @keyframes curL{0%{transform:translateX(-101%)}20%,62%{transform:none}100%{transform:translateX(-101%)}}
 @keyframes curR{0%{transform:translateX(101%)}20%,62%{transform:none}100%{transform:translateX(101%)}}
 @keyframes curN{0%,16%{transform:scale(2.6);opacity:0}28%,58%{transform:none;opacity:1}72%,100%{transform:scale(.7);opacity:0}}
+
+/* ───── صفحة الهوست حسب الجهاز ───── */
+.host-main,.host-side{display:contents}
+.host-nav{display:none}
+.live{overflow:hidden}
+.live>h3{margin-bottom:10px}
+.live-in{zoom:.62;gap:18px!important;width:100%;justify-content:flex-start}
+.live-in .statuses{display:none}
+.live-in .tv-q{max-width:100%}
+.act-bar{align-items:stretch}
+/* كمبيوتر وتابلت عريض وقت اللعب: التحكم والعرض يمين، واللاعبين يسار */
+@media (min-width:900px){
+body.host[data-phase=game]:not([data-device=phone]) #root,body.host[data-phase=tour]:not([data-device=phone]) #root{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);align-items:start}
+body.host[data-phase=game]:not([data-device=phone]) #root>.host-slot,body.host[data-phase=game]:not([data-device=phone]) #root>.coach,body.host[data-phase=tour]:not([data-device=phone]) #root>.host-slot,body.host[data-phase=tour]:not([data-device=phone]) #root>.coach{grid-column:1/-1}
+body.host[data-phase=game]:not([data-device=phone]) :is(.host-main,.host-side),body.host[data-phase=tour]:not([data-device=phone]) :is(.host-main,.host-side){display:flex;flex-direction:column;gap:var(--sp-md);order:20;min-width:0}
+body.host[data-phase=game]:not([data-device=phone]) .host-side .teams-grid,body.host[data-phase=tour]:not([data-device=phone]) .host-side .teams-grid{grid-template-columns:1fr}
+}
+/* تابلت: خانات أكبر للمس، والأزرار الأساسية ثابتة تحت */
+body[data-device=tablet] .games-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-device=tablet] .icon-btn{min-width:48px;min-height:48px}
+body[data-device=tablet] .team-pick button{width:34px;height:34px}
+body[data-device=tablet] .act-bar{position:sticky;bottom:10px;z-index:15;padding:10px;margin:0 -10px -10px;border-radius:var(--r-lg);background:color-mix(in srgb,var(--c-surface) 94%,transparent)}
+/* جوال: شريط فوق، تبويبات تحت، والزر الأساسي دايم قدام الإبهام */
+body[data-device=phone] .page{padding:20px 12px calc(170px + env(safe-area-inset-bottom))}
+body[data-device=phone] .card{padding:14px}
+.host-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r-lg);background:var(--c-surface);border:1px solid var(--c-border)}
+.host-bar>.ic{width:28px;height:28px;color:var(--c-danger)}
+.host-bar .room-code{font-size:30px;line-height:1.2;text-align:start}
+body[data-device=phone] .host-nav{position:fixed;bottom:0;inset-inline:0;z-index:40;display:grid;grid-template-columns:repeat(3,1fr);padding:4px 8px calc(4px + env(safe-area-inset-bottom));background:var(--c-surface);border-top:2px solid var(--c-edge)}
+.host-nav button{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0;border:0;border-radius:var(--r-md);background:none;color:var(--c-text-muted);font-weight:700;font-size:14px;line-height:1.4}
+.host-nav .ic{width:25px;height:25px}
+.host-nav .on{background:var(--c-primary);color:var(--c-text-inverse)}
+.host-nav b{position:absolute;top:3px;inset-inline-start:calc(50% + 10px);min-width:20px;height:20px;border-radius:99px;background:var(--c-gold);color:var(--c-text);font-size:13px;line-height:20px}
+.host-nav b:empty{display:none}
+body[data-device=phone][data-tab=play] .host-side>:not(.pickme),body[data-device=phone]:not([data-tab=play]) .host-main,body[data-device=phone][data-tab=people] .host-slot--room,body[data-device=phone][data-tab=room] :is(.host-slot--players,.host-slot--titles){display:none}
+body[data-device=phone][data-phase=pick][data-tab=play] .host-slot--players{display:block}
+body[data-device=phone]:not([data-tab=play]) #root>.coach{display:none}
+body[data-device=phone] #root .coach{position:sticky;top:6px;z-index:20;padding:8px 12px;gap:10px}
+body[data-device=phone] #root .coach-ic{width:38px;height:38px}
+body[data-device=phone] #root .coach b{font-size:18px}
+body[data-device=phone] .act-bar{position:fixed;inset-inline:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:39;flex-wrap:nowrap;gap:8px;padding:8px 12px 10px;background:color-mix(in srgb,var(--c-bg) 94%,transparent);border-top:1px solid var(--c-edge)}
+body[data-device=phone] .act-bar .btn{min-height:54px;height:auto;padding:4px 10px;font-size:16px;line-height:1.3;white-space:normal}
+body[data-device=phone] .act-bar .btn--lg{font-size:18px}
+body[data-device=phone] .games-grid{grid-template-columns:1fr 1fr;gap:10px}
+body[data-device=phone] .game-tile{flex-direction:column;align-items:center;text-align:center;gap:6px;padding:12px 6px}
+body[data-device=phone] .game-tile .muted{display:none!important}
+body[data-device=phone] .game-tile b{font-size:19px}
+body[data-device=phone] .game-tile .ic-badge{--icon-xl:44px}
+body[data-device=phone] .game-tile .game-meta{margin:0;font-size:13px}
+body[data-device=phone] .tour-no{position:absolute;top:6px;inset-inline-end:6px;width:30px;height:30px;font-size:15px}
+body[data-device=phone] .host-slot--main .statuses{gap:8px}
+body[data-device=phone] .host-slot--main .status{font-size:12px;max-width:64px}
+body[data-device=phone] .host-slot--main .status .avatar{--sz:38px}
+body[data-device=phone] .host-slot--main .status .st{font-size:0;gap:0}
+body[data-device=phone] .host-slot--main .ic-badge{--icon-xl:44px}
+body[data-device=phone] .live-in{zoom:.7}
+body[data-device=phone] .host-slot--live{order:3!important}
+body[data-device=phone] .act-bar:has(>:nth-child(3))>.btn--primary{flex:1 1 50%}
+body[data-device=phone] .act-bar:has(>:nth-child(3))>.btn--ghost{font-size:0;gap:0;flex:none;min-width:52px}
+body[data-device=phone] .act-bar .btn .ic{width:22px;height:22px;flex:none}
+body[data-device=phone] .seg button{padding:0 9px;font-size:14px}
+body[data-device=phone] .host-room .qr{max-width:260px;margin:auto}
+@media (max-height:480px){body[data-device=phone] .host-nav button{flex-direction:row;justify-content:center;gap:8px}body[data-device=phone] .act-bar{bottom:48px}}

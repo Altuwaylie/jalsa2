@@ -954,6 +954,147 @@ module.exports = {
         },
       ],
     },
+
+    /* ──────────────── مافيا ──────────────── */
+    mafia: {
+      /* الأرقام اللي تحسبها اللعبة، تستخدمها في stat لو بتضيف لقب:
+       *   wonTown      فاز مع المواطنين (1 = نعم)
+       *   wonMafia     فاز مع المافيا (1 = نعم)
+       *   wonSolo      فاز وهو الذيب (1 = نعم)
+       *   fool         فاز وهو الأهبل (1 = نعم)
+       *   saved        ناس أنقذهم وهو الدكتور
+       *   found        مافيا كشفهم وهو الشايب
+       *   shot         طلقة القناص صابت مافيا أو الذيب
+       *   regret       طلقة القناص صابت مواطن
+       *   sniffed      مرات الملقوف لقط أحد طالع
+       *   hunch        مرات شك بالليل في واحد وطلع مافيا
+       *   goodVote     صوت على مافيا وطلع
+       *   badVote      صوت على مواطن وطلع
+       *   votesAgainst أصوات جته طول اللعبة
+       *   firstOut     أول واحد طلع (1 = نعم)
+       *   caughtEarly  مافيا وانكشف أول يوم (1 = نعم)
+       *   survived     كمل حي للنهاية (1 = نعم)
+       *   points       نقاطه
+       * خل when دايم 'game' عشان الألقاب ما تكشف الأدوار وسط اللعب */
+      // الألقاب العامة في مافيا (id من القسم 1)
+      general: {
+        round: [   // بعد كل يوم: فاضية عشان ما تنكشف الأدوار
+        ],
+        game: [   // آخر اللعبة
+          { id: 'theeb', criterion: { stat: 'points', mode: 'max', excludeZero: true } },   // أكثر واحد نقاط بفريقه
+          { id: 'daya3', criterion: { stat: 'points', mode: 'min' } },   // أقل واحد نقاط بفريقه
+        ],
+      },
+      // الألقاب الخاصة بـ مافيا
+      special: [
+        // آخر اللعبة: ناس أنقذهم وهو الدكتور 2 أو أكثر
+        {
+          id: 'surgeon',
+          label: 'دكتور ما ينام',
+          desc: 'أنقذ واحد من الموت مرتين أو أكثر وهو الدكتور',
+          icon: 'heart', tone: 'pro', when: 'game',
+          need: [{ stat: 'saved', gte: 2 }],
+        },
+        // آخر اللعبة: مافيا كشفهم وهو الشايب 2 أو أكثر
+        {
+          id: 'oldeye',
+          label: 'عين ما تخيب',
+          desc: 'كشف 2 أو أكثر من المافيا وهو الشايب',
+          icon: 'search', tone: 'pro', when: 'game',
+          need: [{ stat: 'found', gte: 2 }],
+        },
+        // آخر اللعبة: طلقة القناص صابت مافيا أو الذيب 1 أو أكثر
+        {
+          id: 'cleanhit',
+          label: 'طلقة بمحلها',
+          desc: 'القناص طخ مافيا أو الذيب من أول طلقة',
+          icon: 'target', tone: 'pro', when: 'game',
+          need: [{ stat: 'shot', gte: 1 }],
+        },
+        // آخر اللعبة: فاز مع المافيا (1 = نعم) 1 أو أكثر، وأصوات جته طول اللعبة = 0
+        {
+          id: 'ghostly',
+          label: 'محد شم ريحته',
+          desc: 'مافيا وفاز وولا صوت جاه طول اللعبة',
+          icon: 'ghost', tone: 'pro', when: 'game',
+          need: [{ stat: 'wonMafia', gte: 1 }, { stat: 'votesAgainst', eq: 0 }],
+        },
+        // آخر اللعبة: فاز وهو الأهبل (1 = نعم) 1 أو أكثر
+        {
+          id: 'actor',
+          label: 'يستاهل أوسكار',
+          desc: 'الأهبل وخلاهم يطلعونه بالتصويت',
+          icon: 'gasp', tone: 'pro', when: 'game',
+          need: [{ stat: 'fool', gte: 1 }],
+        },
+        // آخر اللعبة: فاز وهو الذيب (1 = نعم) 1 أو أكثر
+        {
+          id: 'lonewolf',
+          label: 'ذيب ما ينشبع',
+          desc: 'فاز لحاله وهو الذيب',
+          icon: 'moon', tone: 'pro', when: 'game',
+          need: [{ stat: 'wonSolo', gte: 1 }],
+        },
+        // آخر اللعبة: صوت على مافيا وطلع 2 أو أكثر
+        {
+          id: 'judge',
+          label: 'قاضي الحارة',
+          desc: 'صوت على مافيا وطلعوا مرتين أو أكثر',
+          icon: 'ballot', tone: 'pro', when: 'game',
+          need: [{ stat: 'goodVote', gte: 2 }],
+        },
+        // آخر اللعبة: أول واحد طلع (1 = نعم) 1 أو أكثر
+        {
+          id: 'earlybird',
+          label: 'ما لحق يشرب قهوته',
+          desc: 'أول واحد يطلع من اللعبة',
+          icon: 'hourglass', tone: 'oops', when: 'game',
+          need: [{ stat: 'firstOut', gte: 1 }],
+        },
+        // آخر اللعبة: صوت على مواطن وطلع 2 أو أكثر
+        {
+          id: 'friendlyfire',
+          label: 'مع المافيا وهو ما يدري',
+          desc: 'صوت على مواطنين وطلعوا مرتين أو أكثر',
+          icon: 'bomb', tone: 'oops', when: 'game',
+          need: [{ stat: 'badVote', gte: 2 }],
+        },
+        // آخر اللعبة: طلقة القناص صابت مواطن 1 أو أكثر
+        {
+          id: 'blind',
+          label: 'قناص يبي له نظارة',
+          desc: 'طخ مواطن ومات من القهر',
+          icon: 'eye', tone: 'oops', when: 'game',
+          need: [{ stat: 'regret', gte: 1 }],
+        },
+        // آخر اللعبة: أصوات جته طول اللعبة 6 أو أكثر
+        {
+          id: 'suspect',
+          label: 'وجهه يجيب الشبهة',
+          desc: 'جته 6 أصوات أو أكثر طول اللعبة',
+          icon: 'megaphone', tone: 'oops', when: 'game',
+          need: [{ stat: 'votesAgainst', gte: 6 }],
+        },
+        // آخر اللعبة: مافيا وانكشف أول يوم (1 = نعم) 1 أو أكثر
+        {
+          id: 'rookie',
+          label: 'مافيا تحت التدريب',
+          desc: 'من المافيا وانكشف من أول يوم',
+          icon: 'feather', tone: 'oops', when: 'game',
+          need: [{ stat: 'caughtEarly', gte: 1 }],
+        },
+      ],
+      // اللقب الثابت (يتجمع من كل الجلسات)
+      career: [
+        {
+          id: 'godfather',
+          label: 'العراب',
+          desc: 'فاز 30 مرة وهو من المافيا',
+          icon: 'diamond', tier: 'gold',
+          need: [{ stat: 'wonMafia', gte: 30 }],
+        },
+      ],
+    },
   },
 
   /* ════════════ القسم 4: ألقاب جولة الألعاب ════════════

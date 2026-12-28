@@ -1,7 +1,6 @@
 /* واجهة «رتبها» — اللاعب والشاشة الكبيرة. تلتزم بأصناف globals.css فقط (بلا ألوان HEX ولا رموز كيبورد). */
 (function () {
   const J = window.Jalsa, h = J.h;
-  const KIND = { target: 'كلمة الجولة', listed: 'مقبولة بعد', anagram: 'مقبولة بعد' };
 
   function rankingList(v, tv) {
     const box = h('div', { class: 'stack-sm', style: 'width:100%;max-width:640px' + (tv ? ';font-size:.5em' : '') });
@@ -24,9 +23,13 @@
 
   /** كل الكلمات التي كانت مقبولة في هذه الجولة */
   function acceptedChips(v) {
+    // فيه كلمات لها ترتيبات كثيرة: نقدم كلمة الجولة، ثم اللي كتبها اللاعبين، والباقي كعدد
+    const typed = new Set((v.review || []).map((r) => r.accepted && r.accepted.text)), max = 8;
+    const all = [...(v.acceptedWords || [])].sort((a, b) => (b.kind === 'target') - (a.kind === 'target') || typed.has(b.text) - typed.has(a.text)), rest = all.length - max;
+    if (all.length < 2) return null;
     return h('div', { class: 'stack-sm center' },
       h('div', { class: 'muted', style: 'font-size:.85em' }, 'الكلمات اللي تنقبل من هذي الحروف'),
-      h('div', { class: 'row', style: 'justify-content:center' }, (v.acceptedWords || []).map((a) => h('span', { class: 'badge ' + (a.kind === 'target' ? 'badge--ok' : '') }, J.icon('check'), a.text, h('span', { style: 'opacity:.7;font-weight:500' }, KIND[a.kind] || '')))));
+      h('div', { class: 'row', style: 'justify-content:center' }, all.slice(0, max).map((a) => h('span', { class: 'badge ' + (a.kind === 'target' ? 'badge--ok' : '') }, J.icon('check'), a.text)), rest > 0 ? h('span', { class: 'badge' }, `+${rest}`) : null));
   }
 
   /** مراجعة القبول/الرفض لكل لاعب */
@@ -44,7 +47,7 @@
     guide: {
       goal: 'تطلع لكم حروف ملخبطة، والشاطر يرتبها كلمة صح قبل غيره.',
       steps: [
-        { icon: 'tiles', text: 'اضغط الحروف بالترتيب لين تكمل الكلمة.' },
+        { icon: 'tiles', text: 'اضغط الحروف بالترتيب لين تكمل كلمة. أي كلمة صحيحة من نفس الحروف تنقبل.' },
         { icon: 'refresh', text: 'غلطت؟ اضغط الحرف من فوق يرجع مكانه، وجرب مرة ثانية.' },
         { icon: 'bulb', text: 'بعد 30 ثانية يطلع لغز يساعدك.' },
       ],
@@ -60,7 +63,7 @@
       if (v.stage === 'reveal') {
         J.mountKeyed(root, 'reveal', () => {
           root.append(
-            h('div', { class: 'card stack center' }, h('div', { class: 'muted' }, 'الكلمة كانت'), wordTiles(v.word, false), acceptedChips(v), h('div', { class: 'muted row-sm', style: 'justify-content:center' }, J.icon('bulb'), v.hint)),
+            h('div', { class: 'card stack center' }, h('div', { class: 'muted' }, 'الكلمة كانت'), wordTiles(v.word, false), acceptedChips(v)),
             h('div', { class: 'card' }, rankingList(v)),
             h('div', { class: 'card' }, h('details', { class: 'fold', open: '' }, h('summary', null, J.icon('info'), 'ليش صح وليش غلط'), J.ui.review(reviewItems(v)))));
           return () => {};
@@ -114,7 +117,7 @@
       const v = ctx.view; if (!v) return;
       if (v.stage === 'reveal') {
         J.mountKeyed(root, 'reveal', () => {
-          root.append(h('div', { class: 'muted' }, 'الكلمة كانت'), wordTiles(v.word, true), acceptedChips(v), h('div', { class: 'muted row-sm', style: 'font-size:.85em' }, J.icon('bulb'), v.hint), rankingList(v, true));
+          root.append(h('div', { class: 'muted' }, 'الكلمة كانت'), wordTiles(v.word, true), acceptedChips(v), rankingList(v, true));
           return () => {};
         }, ctx);
         return;

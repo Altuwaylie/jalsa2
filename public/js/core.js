@@ -44,7 +44,7 @@
       if (el.classList.contains('pbar')) el.style.setProperty('--p', total ? leftMs / total : 0);
       else {
         const s = Math.ceil(leftMs / 1000);
-        if (el.textContent !== String(s)) { el.textContent = s; if (el.dataset.tick && s > 0 && s <= 5) J.sfx.play('tick'); }
+        if (el.textContent !== String(s)) { el.textContent = s; if (el.dataset.tick && s > 0 && s <= 5 && !el.closest('.live')) J.sfx.play('tick'); }
         el.classList.toggle('low', s <= 5);
       }
     });

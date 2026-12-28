@@ -9,8 +9,8 @@ module.exports = {
   minPlayers: 5,
   gameWeight: 1,
 
-  /* عدد المجرمين: 1–5 لاعبين = 1، 6–7 = 2، 8–9 = 3، 10–11 = 4 ... (يقيد دائما بأقل من عدد اللاعبين) */
-  criminalCount: (playerCount) => (playerCount <= 5 ? 1 : Math.floor((playerCount - 2) / 2)),
+  /* عدد المجرمين: دايم 2 مهما كان عدد المواطنين */
+  criminalCount: () => 2,
 
   /* مجموعة البطاقات */
   deck: { citizen: 9, criminal: 8 },

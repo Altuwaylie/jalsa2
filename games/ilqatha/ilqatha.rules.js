@@ -18,7 +18,7 @@ module.exports = {
   teams: { min: 2, max: 4, minPlayersPerTeam: 2 },   // الفريق يضم لاعبين أو أكثر ولا يقل عن ذلك؛ قائد الفريق (الملمح) ثابت طوال الجولة الواحدة ثم يدور تلقائيا في الجولة التالية
 
   turnRules: {
-    starterSelection: 'random',                // الفريق الذي يبدأ عشوائي
+    starterSelection: 'rotate',                // أول جولة عشوائي، وبعدها كل جولة يبدا فريق غير بالدور
     cluePhase: {
       input: 'oneWord',
       timeLimit: 30,                           // ثوان؛ يتوقف العداد أثناء مراجعة الهوست ويستكمل عند الرفض

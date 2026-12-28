@@ -48,15 +48,15 @@ function government(h, o = {}) {
 }
 const rejectAll = (h) => h.ids.filter((x) => h.me(x).canVote).forEach((id) => h.act(id, 'vote', { accept: false }));
 
-T('صيغة المجرمين: playerCount<=5 → 1، وإلا floor((n-2)/2) وأقل من اللاعبين', () => {
+T('عدد المجرمين دايم 2 مهما كان عدد اللاعبين', () => {
   const f = mod.helpers.criminalCountFor;
-  const exp = { 3: 1, 4: 1, 5: 1, 6: 2, 7: 2, 8: 3, 9: 3, 10: 4, 11: 4, 12: 5 };
+  const exp = { 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2, 9: 2, 10: 2, 12: 2, 16: 2 };
   for (const [n, k] of Object.entries(exp)) { assert.strictEqual(f(+n), k, 'n=' + n); assert.ok(f(+n) < +n); }
   assert.strictEqual(f(2), 1);
 });
 
 T('الأدوار تُوزَّع فعلياً بالعدد الصحيح (5/6/8/9/10)', () => {
-  for (const [n, k] of [[5, 1], [6, 2], [8, 3], [9, 3], [10, 4]]) {
+  for (const [n, k] of [[5, 2], [6, 2], [8, 2], [9, 2], [10, 2]]) {
     const h = mk(n);
     assert.strictEqual(h.role('criminal').length, k, 'n=' + n);
     assert.strictEqual(h.role('citizen').length, n - k);
@@ -67,12 +67,12 @@ T('اللاعب الذي خرج قبل بدء الجولة الأولى لا ي�
   seed = 3;
   const list = ids.slice(0, 7);
   const h = wrap(makeCtx(mod, list, { random: rng }), list);
-  h.off('p7'); h.off('p6');                                  // 7 → 5 متصلين: مجرم واحد بدل اثنين
+  h.off('p7'); h.off('p6');                                  // 7 → 5 متصلين: يبقون مجرمين اثنين
   h.go(1);
   const v = h.v();
   assert.strictEqual(v.roster.length, 5);
   assert.ok(!v.roster.includes('p7') && !v.roster.includes('p6'));
-  assert.strictEqual(v.roster.filter((id) => h.me(id).role === 'criminal').length, 1);
+  assert.strictEqual(v.roster.filter((id) => h.me(id).role === 'criminal').length, 2);
 });
 
 T('سرّية الأدوار والبطاقات: لا تظهر في واجهة الشاشة/الهوست ولا لغير صاحبها', () => {
@@ -263,9 +263,13 @@ T('قتل آخر مجرم = فوز المواطنين بالإقصاء', () => {
   for (let sd = 1; sd < 40; sd++) {
     const h = mk(5, { seed: sd, deck: ALL_X, penalties: [{ id: 'kill', weight: 1 }] });
     government(h); h.go(2);
-    const P = h.pres(); const crim = h.role('criminal')[0];
-    if (crim === P) continue;
-    h.act(P, 'kill', { id: crim });
+    const P = h.pres(); const [c1, c2] = h.role('criminal');
+    if (c1 === P || c2 === P) continue;
+    h.act(P, 'kill', { id: c1 });
+    assert.notStrictEqual(h.stage(), 'reveal', 'باقي مجرم ثاني: اللعبة مكملة');
+    government(h); if (h.v().result.over) continue;
+    h.go(3); if (h.pres() === c2) continue;
+    h.act(h.pres(), 'kill', { id: c2 });
     assert.strictEqual(h.stage(), 'reveal');
     const o = h.v().result.over; assert.strictEqual(o.winner, 'citizens'); assert.strictEqual(o.how, 'eliminated');
     assert.strictEqual(h.v().result.enacted, null);

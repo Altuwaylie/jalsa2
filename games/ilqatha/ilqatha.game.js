@@ -66,15 +66,18 @@ module.exports = {
   createInstance(ctx) {
     const R = ctx.rules;
     const TR = R.turnRules;
-    const G = { roundNo: 0 };          // حالة اللعبة كلها (معزولة داخل هذا الكائن فقط)
+    const G = { given: {} };   // given: كم جولة جا فيها دور كل فريق (يحدد مين يلمح)
+           // حالة اللعبة كلها (معزولة داخل هذا الكائن فقط)
     let S = null;                         // حالة الجولة
     let C = null;                         // الدور الحالي
 
     const online = (id) => ctx.active().includes(id);
 
-    /** قائد الفريق (الملمح): ثابت طوال الجولة الواحدة، ثم يدور تلقائيا إلى العضو التالي في الجولة التالية */
+    /** قائد الفريق (الملمح): ثابت طوال الجولة، ويدور للعضو اللي بعده في أول جولة ثانية يجي فيها دور الفريق.
+     *  الجولة اللي ما وصل فيها الدور للفريق ما تنحسب، عشان ما يضيع على أحد دوره في التلميح */
     function nextGiver(t) {
-      const g = t.members[(G.roundNo - 1) % t.members.length];
+      if (!S.came.has(t.id)) { S.came.add(t.id); G.given[t.id] = (G.given[t.id] || 0) + 1; }
+      const g = t.members[(G.given[t.id] - 1) % t.members.length];
       return online(g) ? g : null;
     }
 
@@ -93,6 +96,7 @@ module.exports = {
             clueRemainingMs: TR.cluePhase.timeLimit * 1000, clueEndsAt: null, guessEndsAt: null,
             pending: null, rejects: 0, guesses: new Map(), guessLockedBy: null, handle: null,
           };
+          if (!S.starterId) ctx.memory.lastStarter = S.starterId = t.id;   // اللي بدا فعلا (مو المجدول لو انقطع)
           armClue(C.clueRemainingMs);
           ctx.cue('start', { to: 'all' });
           return;
@@ -159,18 +163,18 @@ module.exports = {
 
     return {
       startRound() {
-        G.roundNo++;
         const item = ctx.takeItems(R.words, 1, (x) => x.word)[0];
         const teams = ctx.teams().map((t) => ({ id: t.id, members: t.members })).filter((t) => t.members.length > 0);
-        const order = teams.map((t) => t);                     // ترتيب الفرق ثابت؛ البادئ يختار عشوائيا بمصدر العشوائية المحقون (قابل للتثبيت في الاختبارات)
+        const order = teams.map((t) => t);                     // ترتيب الفرق ثابت، والبادئ يتغير كل جولة
         const startIdx = 0;
         S = {
           item, stage: 'play', teams, order: order.length ? order : teams, startIdx,
           turnNo: 0, maxTurns: Math.max(1, teams.length) * TR.maxCyclesPerRound,
-          clues: [], log: [], result: null,
+          clues: [], log: [], result: null, came: new Set(), starterId: null,
         };
-        // البدء العشوائي: نستعمل مصدر العشوائية المحقون (قابل للتثبيت في الاختبارات)
-        S.startIdx = Math.floor(ctx.random() * S.order.length) % S.order.length;
+        // أول جولة يبدا فريق عشوائي، وبعدها كل جولة يبدا الفريق اللي بعد آخر فريق بدا (ويكمل حتى لو بدت لعبة جديدة في نفس الغرفة)
+        const last = S.order.findIndex((t) => t.id === ctx.memory.lastStarter);
+        S.startIdx = last >= 0 ? (last + 1) % S.order.length : Math.floor(ctx.random() * S.order.length) % S.order.length;
         startTurn();
       },
 

@@ -4,6 +4,8 @@
  */
 const http = require('http');
 const fs = require('fs');
+const zlib = require('zlib');
+const crypto = require('crypto');
 const path = require('path');
 const os = require('os');
 const platform = require('../config/platform.config');
@@ -27,12 +29,42 @@ const MIME = {
 };
 const PAGES = { '/': 'index.html', '/host': 'host.html', '/tv': 'tv.html', '/play': 'play.html' };
 
-function sendFile(res, file) {
-  fs.readFile(file, (err, buf) => {
-    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('ما لقينا هذي الصفحة'); return; }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(buf);
-  });
+/** الملفات تنضغط مرة وحدة وتبقى بالذاكرة. كل رابط js و css له رقم نسخة، فالمتصفح يحفظه وما ينزله إلا لو تغير */
+const cache = new Map();
+const hash = (buf) => crypto.createHash('sha1').update(buf).digest('hex').slice(0, 12);
+function load(file) {
+  const st = fs.statSync(file), old = cache.get(file);
+  if (!st.isFile()) throw new Error('not a file');
+  if (old && old.at === st.mtimeMs && !file.endsWith('.html')) return old;
+  let buf = fs.readFileSync(file);
+  const type = MIME[path.extname(file)] || 'application/octet-stream';
+  if (file.endsWith('.html')) buf = Buffer.from(buf.toString('utf8').replace(/(src|href)="(\/(?:js|css)\/[\w.-]+)"/g, (m, k, u) => `${k}="${versioned(u, path.join(PUBLIC, u))}"`));
+  const etag = hash(buf);
+  if (old && old.etag === etag) return old;
+  const e = { at: st.mtimeMs, buf, type, etag, gz: /text|javascript|json|svg/.test(type) ? zlib.gzipSync(buf, { level: 9 }) : null };
+  cache.set(file, e);
+  return e;
+}
+function versioned(url, file) { try { return `${url}?v=${load(file).etag}`; } catch (e) { return url; } }
+function reply(req, res, e, forever) {
+  const tag = `"${e.etag}"`, head = { 'Content-Type': e.type, ETag: tag, Vary: 'Accept-Encoding', 'Cache-Control': forever ? 'public, max-age=31536000, immutable' : 'no-cache' };
+  if (String(req.headers['if-none-match'] || '').includes(e.etag)) { res.writeHead(304, head); res.end(); return; }
+  const gz = e.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  const body = gz ? e.gz : e.buf;
+  if (gz) head['Content-Encoding'] = 'gzip';
+  head['Content-Length'] = body.length;
+  res.writeHead(200, head); res.end(body);
+}
+const texts = new Map();
+function sendText(req, res, type, text) {
+  const etag = hash(text); let e = texts.get(type);
+  if (!e || e.etag !== etag) { e = { buf: Buffer.from(text), type, etag, gz: zlib.gzipSync(text) }; texts.set(type, e); }
+  reply(req, res, e);
+}
+function sendFile(req, res, file) {
+  let e;
+  try { e = load(file); } catch (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('ما لقينا هذي الصفحة'); return; }
+  reply(req, res, e, new URLSearchParams(req.url.split('?')[1] || '').get('v') === e.etag);      // نسخة قديمة أو بدون رقم ما تنحفظ للأبد
 }
 function inside(base, target) { const r = path.relative(base, target); return r && !r.startsWith('..') && !path.isAbsolute(r); }
 
@@ -45,12 +77,10 @@ const server = http.createServer((req, res) => {
     res.end('ok'); return;
   }
   if (url === '/theme.css') {
-    res.writeHead(200, { 'Content-Type': MIME['.css'], 'Cache-Control': 'no-cache' });
-    res.end(theme.toCss()); return;
+    sendText(req, res, MIME['.css'], theme.toCss()); return;
   }
   if (url === '/api/cfg') {
-    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-cache' });
-    res.end(JSON.stringify(publicCfg())); return;
+    sendText(req, res, MIME['.json'], JSON.stringify(publicCfg())); return;
   }
   /* معلومات بسيطة لصفحة الانضمام: هل الغرفة موجودة، وش الفرق المتاحة، وهل فيه لعبة شغالة */
   if (url === '/api/room') {
@@ -81,17 +111,17 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-cache' });
     res.end(JSON.stringify(registry.list())); return;
   }
-  if (url === '/config/theme.config.js') return sendFile(res, path.join(ROOT, 'config', 'theme.config.js'));
+  if (url === '/config/theme.config.js') return sendFile(req, res, path.join(ROOT, 'config', 'theme.config.js'));
 
   // سكربتات واجهة الألعاب فقط (*.client.js) — ملفات المعايير والأجوبة لا تقدم أبدا
   if (url.startsWith('/games/')) {
     const f = path.join(ROOT, url);
-    if (inside(path.join(ROOT, 'games'), f) && f.endsWith('.client.js')) return sendFile(res, f);
+    if (inside(path.join(ROOT, 'games'), f) && f.endsWith('.client.js')) return sendFile(req, res, f);
     res.writeHead(403); res.end(); return;
   }
-  if (PAGES[url]) return sendFile(res, path.join(PUBLIC, PAGES[url]));
+  if (PAGES[url]) return sendFile(req, res, path.join(PUBLIC, PAGES[url]));
   const f = path.join(PUBLIC, url);
-  if (inside(PUBLIC, f)) return sendFile(res, f);
+  if (inside(PUBLIC, f)) return sendFile(req, res, f);
   res.writeHead(404); res.end();
 });
 
@@ -111,7 +141,7 @@ function publicCfg() {
   for (const [id, t] of Object.entries(platform.titles.dictionary)) titles[id] = { label: t.label, icon: t.icon, color: t.color, desc: t.desc };
   return {
     brand: theme.brand, titles, achievements: { ...registry.achievements(), ...tour.publicTitles() }, career: career.publicDefs(), careerMin: career.minPlayers(), display: platform.display,
-    games: registry.list(),
+    games: registry.list().map((g) => ({ ...g, client: versioned(g.client, path.join(ROOT, g.client)) })),
     limits: { name: [platform.players.minNameLength, platform.players.maxNameLength], teams: [platform.teams.min, platform.teams.max], teamName: platform.teams.maxNameLength },
   };
 }

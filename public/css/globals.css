@@ -143,7 +143,7 @@ body.tv .avatar--sm{--sz:1.75em}
 /* ───────── المؤقت ───────── */
 .timer{font-weight:700;font-variant-numeric:tabular-nums}
 .pbar{height:14px;border-radius:99px;background:var(--c-bg);overflow:hidden;border:1px solid var(--c-edge)}
-.pbar>i{display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--c-primary);transition:width .3s linear}
+.pbar>i{display:block;height:100%;transform:scaleX(var(--p,0));transform-origin:right;background:var(--c-primary);transition:transform .3s linear}
 .big-timer,.mid-timer{min-height:1em;font-weight:700;line-height:1;color:var(--c-primary);text-align:center;font-variant-numeric:tabular-nums}
 .big-timer{font-size:clamp(48px,6.4vw,120px)}
 .mid-timer{font-size:var(--fs-xxl)}

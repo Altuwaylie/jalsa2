@@ -739,6 +739,221 @@ module.exports = {
         },
       ],
     },
+
+    /* ──────────────── قبلك ──────────────── */
+    qablak: {
+      /* الأرقام اللي تحسبها اللعبة، تستخدمها في stat لو بتضيف لقب:
+       *   booked       أسئلة حجز فيها
+       *   firstBook    مرات حجز أول واحد
+       *   blind        مرات حجز قبل يطلع السؤال
+       *   blindOk      جاوب صح وهو حاجز قبل السؤال
+       *   correct      أجوبة صح
+       *   wrong        أجوبة غلط
+       *   timeout      مرات خلص وقته في دوره
+       *   stolen       جاوب صح بعد ما غلط اللي قبله
+       *   time         وقت الجواب الصح بالثواني
+       *   answers      كل أجوبته
+       *   points       نقاطه */
+      // الألقاب العامة في قبلك (id من القسم 1)
+      general: {
+        round: [   // بعد كل جولة
+          { id: 'theeb', criterion: { stat: 'points', mode: 'max', excludeZero: true } },   // أكثر واحد نقاط بفريقه
+          { id: 'daya3', criterion: { stat: 'points', mode: 'min' } },   // أقل واحد نقاط بفريقه
+        ],
+        game: [   // آخر اللعبة
+          { id: 'theeb', criterion: { stat: 'points', mode: 'max', excludeZero: true } },   // أكثر واحد نقاط بفريقه
+          { id: 'daya3', criterion: { stat: 'points', mode: 'min' } },   // أقل واحد نقاط بفريقه
+        ],
+      },
+      // الألقاب الخاصة بـ قبلك
+      special: [
+        // آخر اللعبة: مرات حجز أول واحد 5 أو أكثر (لازم 3 لاعبين أو أكثر)
+        {
+          id: 'quickhand',
+          label: 'يده أسرع من عقله',
+          desc: 'أول واحد يحجز في 5 أسئلة أو أكثر',
+          icon: 'bolt', tone: 'pro', when: 'game', minPlayers: 3,
+          need: [{ stat: 'firstBook', gte: 5 }],
+        },
+        // آخر اللعبة: جاوب صح وهو حاجز قبل السؤال 3 أو أكثر
+        {
+          id: 'psychic',
+          label: 'يقرا الغيب',
+          desc: 'حجز قبل السؤال وجاوب صح 3 مرات أو أكثر',
+          icon: 'eye', tone: 'pro', when: 'game',
+          need: [{ stat: 'blindOk', gte: 3 }],
+        },
+        // آخر اللعبة: جاوب صح بعد ما غلط اللي قبله 2 أو أكثر (لازم 3 لاعبين أو أكثر)
+        {
+          id: 'heir',
+          label: 'وارث الأدوار',
+          desc: 'خطف سؤالين أو أكثر بعد ما غلط اللي قبله',
+          icon: 'hand', tone: 'pro', when: 'game', minPlayers: 3,
+          need: [{ stat: 'stolen', gte: 2 }],
+        },
+        // آخر اللعبة: أجوبة صح 3 أو أكثر، وأجوبة غلط = 0، ومرات خلص وقته في دوره = 0
+        {
+          id: 'surgeon',
+          label: 'رصاصة وحدة تكفي',
+          desc: 'جاوب 3 صح أو أكثر بدون ولا غلطة ولا وقت ضايع',
+          icon: 'target', tone: 'pro', when: 'game',
+          need: [{ stat: 'correct', gte: 3 }, { stat: 'wrong', eq: 0 }, { stat: 'timeout', eq: 0 }],
+        },
+        // في أي جولة: وقت الجواب الصح بالثواني 1 أو أقل
+        {
+          id: 'snap',
+          label: 'قبل ترمش عينك',
+          desc: 'جاوب صح في ثانية وحدة أو أقل',
+          icon: 'rocket', tone: 'pro', when: 'round',
+          need: [{ stat: 'time', agg: 'min', lte: 1 }],
+        },
+        // آخر اللعبة: أجوبة غلط 4 أو أكثر
+        {
+          id: 'reckless',
+          label: 'حاجز وما يدري ليش',
+          desc: 'جاوب غلط 4 مرات أو أكثر',
+          icon: 'bomb', tone: 'oops', when: 'game',
+          need: [{ stat: 'wrong', gte: 4 }],
+        },
+        // آخر اللعبة: مرات خلص وقته في دوره 2 أو أكثر
+        {
+          id: 'asleep',
+          label: 'نام على دوره',
+          desc: 'جاه الدور وخلص وقته مرتين أو أكثر',
+          icon: 'moon', tone: 'oops', when: 'game',
+          need: [{ stat: 'timeout', gte: 2 }],
+        },
+        // آخر اللعبة: مرات حجز قبل يطلع السؤال 5 أو أكثر، وجاوب صح وهو حاجز قبل السؤال = 0
+        {
+          id: 'gambler',
+          label: 'مستعجل على الفاضي',
+          desc: 'حجز قبل السؤال 5 مرات أو أكثر وما صابت ولا مرة',
+          icon: 'dice', tone: 'oops', when: 'game',
+          need: [{ stat: 'blind', gte: 5 }, { stat: 'blindOk', eq: 0 }],
+        },
+        // آخر اللعبة: أسئلة حجز فيها = 0 (لازم 3 لاعبين أو أكثر)
+        {
+          id: 'spectator',
+          label: 'جاي يتفرج',
+          desc: 'ما حجز ولا مرة طول اللعبة',
+          icon: 'tv', tone: 'oops', when: 'game', minPlayers: 3,
+          need: [{ stat: 'booked', eq: 0 }],
+        },
+      ],
+      // اللقب الثابت (يتجمع من كل الجلسات)
+      career: [
+        {
+          id: 'first',
+          label: 'محد قبله',
+          desc: 'جاوب 80 سؤال صح في قبلك',
+          icon: 'bell', tier: 'gold',
+          need: [{ stat: 'correct', gte: 80 }],
+        },
+      ],
+    },
+
+    /* ──────────────── اهبدها ──────────────── */
+    ihbidha: {
+      /* الأرقام اللي تحسبها اللعبة، تستخدمها في stat لو بتضيف لقب:
+       *   correct      أجوبة صح
+       *   wrong        أجوبة غلط
+       *   miss         أسئلة ما اختار فيها
+       *   answers      أسئلة اختار فيها
+       *   time         وقت الجواب الصح بالثواني
+       *   streak       كم صح ورا بعض
+       *   badStreak    كم غلط ورا بعض
+       *   lone         مرات كان الوحيد اللي صاب
+       *   onlyWrong    مرات كان الوحيد اللي غلط
+       *   points       نقاطه */
+      // الألقاب العامة في اهبدها (id من القسم 1)
+      general: {
+        round: [   // بعد كل جولة
+          { id: 'theeb', criterion: { stat: 'points', mode: 'max', excludeZero: true } },   // أكثر واحد نقاط بفريقه
+          { id: 'daya3', criterion: { stat: 'points', mode: 'min' } },   // أقل واحد نقاط بفريقه
+        ],
+        game: [   // آخر اللعبة
+          { id: 'theeb', criterion: { stat: 'points', mode: 'max', excludeZero: true } },   // أكثر واحد نقاط بفريقه
+          { id: 'daya3', criterion: { stat: 'points', mode: 'min' } },   // أقل واحد نقاط بفريقه
+        ],
+      },
+      // الألقاب الخاصة بـ اهبدها
+      special: [
+        // في أي جولة: مرات كان الوحيد اللي صاب 1 أو أكثر (لازم 4 لاعبين أو أكثر)
+        {
+          id: 'lone',
+          label: 'هبدها وصابت',
+          desc: 'الوحيد اللي جاوب صح والباقين كلهم غلط',
+          icon: 'crown', tone: 'pro', when: 'round', minPlayers: 4,
+          need: [{ stat: 'lone', gte: 1 }],
+        },
+        // آخر اللعبة: أجوبة صح 8 أو أكثر
+        {
+          id: 'brain',
+          label: 'ما تصعب عليه',
+          desc: 'جاوب 8 أسئلة صح أو أكثر من 10',
+          icon: 'bulb', tone: 'pro', when: 'game',
+          need: [{ stat: 'correct', gte: 8 }],
+        },
+        // آخر اللعبة: كم صح ورا بعض 5 أو أكثر
+        {
+          id: 'onfire',
+          label: 'ماسك خط',
+          desc: '5 أجوبة صح ورا بعض',
+          icon: 'flame', tone: 'pro', when: 'game',
+          need: [{ stat: 'streak', agg: 'max', gte: 5 }],
+        },
+        // في أي جولة: وقت الجواب الصح بالثواني 1 أو أقل
+        {
+          id: 'instant',
+          label: 'جوابه جاهز',
+          desc: 'جاوب صح في ثانية وحدة أو أقل',
+          icon: 'bolt', tone: 'pro', when: 'round',
+          need: [{ stat: 'time', agg: 'min', lte: 1 }],
+        },
+        // آخر اللعبة: أجوبة غلط 7 أو أكثر
+        {
+          id: 'habbad',
+          label: 'هباد رسمي',
+          desc: 'غلط في 7 أسئلة أو أكثر',
+          icon: 'megaphone', tone: 'oops', when: 'game',
+          need: [{ stat: 'wrong', gte: 7 }],
+        },
+        // آخر اللعبة: كم غلط ورا بعض 5 أو أكثر
+        {
+          id: 'drought',
+          label: 'النحس راكبه',
+          desc: '5 أجوبة غلط ورا بعض',
+          icon: 'leaf', tone: 'oops', when: 'game',
+          need: [{ stat: 'badStreak', agg: 'max', gte: 5 }],
+        },
+        // في أي جولة: مرات كان الوحيد اللي غلط 1 أو أكثر (لازم 4 لاعبين أو أكثر)
+        {
+          id: 'onlywrong',
+          label: 'الكل عرفها إلا هو',
+          desc: 'الوحيد اللي غلط والباقين كلهم صح',
+          icon: 'ghost', tone: 'oops', when: 'round', minPlayers: 4,
+          need: [{ stat: 'onlyWrong', gte: 1 }],
+        },
+        // آخر اللعبة: أسئلة ما اختار فيها 3 أو أكثر
+        {
+          id: 'frozen',
+          label: 'سرحان في الخيارات',
+          desc: 'خلص الوقت وما اختار 3 مرات أو أكثر',
+          icon: 'hourglass', tone: 'oops', when: 'game',
+          need: [{ stat: 'miss', gte: 3 }],
+        },
+      ],
+      // اللقب الثابت (يتجمع من كل الجلسات)
+      career: [
+        {
+          id: 'king',
+          label: 'ملك الهبد',
+          desc: 'جاوب 150 سؤال صح في اهبدها',
+          icon: 'dice', tier: 'gold',
+          need: [{ stat: 'correct', gte: 150 }],
+        },
+      ],
+    },
   },
 
   /* ════════════ القسم 4: ألقاب جولة الألعاب ════════════

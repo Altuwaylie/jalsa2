@@ -122,6 +122,11 @@
     J.sfx.play(sound);
     setTimeout(close, ms);
   }
+  /** بدا اللعب: تنبيه اللقب من الجولة اللي راحت ما يغطي السؤال الجديد */
+  J.clearAwards = () => {
+    for (let i = queue.length - 1; i >= 0; i--) if (queue[i][1] === 'award' || queue[i][1] === 'oops') queue.splice(i, 1);
+    if (alertWrap) alertWrap.querySelectorAll('.alert--award,.alert--oops').forEach((x) => x.click());
+  };
   J.toast = (msg, kind) => J.alert(msg, kind === 'warn' ? 'warn' : kind === 'ok' ? 'ok' : 'info');
 
   /** نافذة صغيرة: سؤال نعم/لا، أو إدخال نص لو فيه input. ترجع Promise */
@@ -291,6 +296,7 @@
         } else if (m.t === 'state') {
           if (ready) await ready;
           J.offset = m.now - Date.now();
+          if (m.game && m.game.stage === 'play' && !(J.state && J.state.game && J.state.game.stage === 'play')) J.clearAwards();
           J.state = m;
           opts.onState && opts.onState(m);
           if (J.ui.finaleSync) { J.ui.finaleSync(m); J.ui.stageSync(m); J.ui.curtainSync(m); }

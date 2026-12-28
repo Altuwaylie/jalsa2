@@ -99,12 +99,12 @@
   };
 
   /* ───────── تنبيهات كبيرة وواضحة على كل الشاشات ───────── */
-  const KIND = { info: ['info', 'tap', 4200], ok: ['check-circle', 'join', 4200], warn: ['alert', 'warn', 5600], join: ['door', 'join', 6500], award: ['medal', 'award', 6500], oops: ['gasp', 'oops', 6500] };
+  const KIND = { info: ['info', 'tap', 4200], ok: ['check-circle', 'join', 4200], warn: ['alert', 'warn', 5600], join: ['door', 'join', 6500], award: ['medal', 'award', 9000], oops: ['gasp', 'oops', 9000] };
   let alertWrap;
   const queue = [];
-  /** تنبيه واحد في كل مرة عشان ما يتغطى التوجيه، والباقي ينتظر دوره. اللي انتظر أكثر من 12 ثانية راح وقته */
+  /** تنبيه واحد في كل مرة عشان ما يتغطى التوجيه، والباقي ينتظر دوره. اللي انتظر أكثر من 20 ثانية راح وقته */
   const nextAlert = () => {
-    while (queue.length && Date.now() - queue[0][2] > 12000) queue.shift();
+    while (queue.length && Date.now() - queue[0][2] > 20000) queue.shift();
     if (queue.length && !alertWrap.children.length) { const [m, k] = queue.shift(); show(m, k); }
   };
   J.alert = (msg, kind) => {

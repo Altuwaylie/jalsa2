@@ -99,8 +99,10 @@ class Tour {
     if (this.final) delete this.final.playerPoints[pid];
   }
   publicState() {
+    const open = this.stage === 'done' || this.stage === 'spin' || ['game', 'pick'].includes(this.room.phase);
     return {
-      games: this.games, i: this.i, stage: this.stage, next: this.stage === 'done' ? null : this.current(), from: this.from, until: this.until, scale: this.room.platform.tour.points,
+      // الألعاب الجاية سر: ما تنرسل لأي جهاز إلا وقت ما توقف عليها البكرة أو تبدا
+      games: this.games.map((id, k) => (k < this.i || (k === this.i && open) ? id : null)), i: this.i, stage: this.stage, next: open ? this.current() : null, from: this.from, until: this.until, scale: this.room.platform.tour.points,
       played: this.results.length, results: this.results.map(({ gameId, points, team }) => ({ gameId, points, team })), points: this.totals(), final: this.final,
     };
   }

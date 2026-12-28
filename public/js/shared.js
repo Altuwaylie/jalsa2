@@ -44,11 +44,11 @@
   };
 
   /** نتيجة الجولة: نقاط الجولة + ألقاب الجولة (مؤقتة بجانب الاسم) */
-  ui.roundResult = (rr, mine, gameId) => {
+  ui.roundResult = (rr, mine) => {
     const ids = new Set(Object.keys(rr.deltas));
     return h('div', { class: 'stack slide-up' },
       h('h3', null, J.icon('trophy'), 'نتيجة الجولة ' + rr.round),
-      ui.teamsBoard({ ids, titles: ui.titlesByPlayer(rr.titles), deltas: rr.deltas, mine, achievements: rr.achievements || {}, temp: { key: `rr:${gameId || ''}:${rr.round}`, seconds: J.cfg.display.titleBadgeSeconds } }));
+      ui.teamsBoard({ ids, titles: ui.titlesByPlayer(rr.titles), deltas: rr.deltas, mine, achievements: rr.achievements || {} }));
   };
 
   /** النتيجة النهائية للعبة */
@@ -113,7 +113,7 @@
     if (!g && r.tour) {
       if (r.tour.stage === 'done') return { text: 'خلصت الجولة! شوفوا البطل والألقاب', icon: 'trophy' };
       if (r.tour.stage !== 'standing') return { text: r.tour.stage === 'opener' ? 'جولة الألعاب بتبدا، استعدوا' : 'اللعبة الجاية جاية', icon: 'play' };
-      return role === 'host' ? { text: `ابدا ${ui.gameInfo(r.tour.next).name} لما تجهزون`, icon: 'play', mine: true } : { text: `ننتظر الهوست يبدا ${ui.gameInfo(r.tour.next).name}`, icon: 'hourglass' };
+      return role === 'host' ? { text: 'ابدا اللعبة الجاية لما تجهزون', icon: 'play', mine: true } : { text: 'ننتظر الهوست يبدا اللعبة الجاية', icon: 'hourglass' };
     }
     if (!g) return null;
     if (g.stage === 'intro') return g.guide || g.notice ? null : { text: `الجولة ${g.round} بتبدا، استعدوا`, icon: 'play' };

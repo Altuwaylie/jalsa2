@@ -93,31 +93,31 @@
   }
 
   /* جولة ألعاب: كل الألعاب المناسبة للعدد تتحدد لحالها، والهوست يشيل ويرتب. null = مو في وضع الجولة */
-  let tourSel = null;
+  let tourSel = null, tourMix = true;               // tourMix: الترتيب مفاجأة حتى للهوست
   const setTour = (v) => { tourSel = v; J.sfx.play('tap'); render(J.state); };
   function tourPicker(online) {
     const can = J.cfg.games.filter((g) => online >= g.minPlayers);
     tourSel = tourSel.filter((id) => can.some((g) => g.id === id));
     const n = tourSel.length;
     return h('div', { class: 'card stack' }, h('h3', null, J.icon('trophy'), 'جولة ألعاب'),
-      h('div', { class: 'muted' }, `حددنا لك كل الألعاب اللي تناسب ${online} لاعبين. اضغط على اللعبة عشان تشيلها أو ترجعها، والرقم هو ترتيبها. الفايز في كل لعبة ياخذ نفس النقاط، والنتيجة لكل شخص لحاله.`),
+      h('div', { class: 'muted' }, `حددنا لك كل الألعاب اللي تناسب ${online} لاعبين. اضغط على اللعبة عشان تشيلها أو ترجعها، ${tourMix ? 'الترتيب مفاجأة للكل' : 'والرقم هو ترتيبها'}. الفايز في كل لعبة ياخذ نفس النقاط، والنتيجة لكل شخص لحاله.`),
       h('div', { class: 'games-grid' }, J.cfg.games.map((g) => {
         const few = !can.includes(g), at = tourSel.indexOf(g.id);
         return h('button', { class: 'game-tile tour-tile' + (at >= 0 ? ' on' : ''), disabled: few, 'aria-pressed': String(at >= 0), onclick: () => setTour(at >= 0 ? tourSel.filter((x) => x !== g.id) : [...tourSel, g.id]) },
           h('span', { class: 'ic-badge' }, J.icon(g.icon)),
           h('span', { class: 'grow' }, h('b', null, g.name), h('span', { class: 'game-meta' }, few ? `تحتاج ${g.minPlayers} لاعبين على الأقل` : g.needsTeams ? 'فرق: كل واحد يختار فريقه قبلها' : 'كل واحد لحاله')),
-          h('span', { class: 'tour-no' }, at >= 0 ? at + 1 : ''));
+          h('span', { class: 'tour-no' }, at < 0 ? '' : tourMix ? J.icon('check') : at + 1));
       })),
       h('div', { class: 'row' },
-        btn('btn--primary btn--lg grow', 'play', n < 2 ? 'اختار لعبتين أو أكثر' : n === 2 ? 'ابدا الجولة (لعبتين)' : `ابدا الجولة (${n} ألعاب)`, { disabled: n < 2, onclick: () => { send({ t: 'h:startTour', games: tourSel }); tourSel = null; } }),
-        btn('btn--lg', 'shuffle', 'اخلط الترتيب', { disabled: n < 2, onclick: () => setTour(tourSel.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1])) }),
+        btn('btn--primary btn--lg grow', 'play', n < 2 ? 'اختار لعبتين أو أكثر' : n === 2 ? 'ابدا الجولة (لعبتين)' : `ابدا الجولة (${n} ألعاب)`, { disabled: n < 2, onclick: () => { send({ t: 'h:startTour', games: tourSel, mix: tourMix }); tourSel = null; } }),
+        btn('btn--lg', tourMix ? 'pencil' : 'shuffle', tourMix ? 'أرتبها بنفسي' : 'خلها مفاجأة', { onclick: () => { tourMix = !tourMix; setTour([...tourSel]); } }),
         btn('btn--ghost', 'x', 'رجوع', { onclick: () => setTour(null) })));
   }
   function tourPanel(t) {
     const done = t.stage === 'done', end = async () => { if (await J.dialog({ title: 'تنهي الجولة؟', text: t.played ? 'بتطلع النتيجة النهائية بالألعاب اللي خلصت.' : 'ما خلصت ولا لعبة، فبترجعون لصفحة الألعاب.', ok: 'أنه الجولة', danger: true })) send({ t: 'h:tourEnd' }); };
     return h('div', { class: 'card stack' },
       h('div', { class: 'row' }, done ? btn('btn--primary btn--lg grow', 'exit', 'ارجع لصفحة الألعاب', { onclick: () => send({ t: 'h:tourClose' }) }) : [
-        btn('btn--primary btn--lg grow', t.stage === 'standing' ? 'play' : 'skip', t.stage === 'standing' ? `ابدا ${J.ui.gameInfo(t.next).name}` : 'تخط العرض', { onclick: () => send({ t: 'h:tourNext' }) }),
+        btn('btn--primary btn--lg grow', t.stage === 'standing' ? 'play' : 'skip', t.stage === 'standing' ? 'ابدا اللعبة الجاية' : 'تخط العرض', { onclick: () => send({ t: 'h:tourNext' }) }),
         btn('', 'skip', 'تخط هذي اللعبة', { onclick: () => send({ t: 'h:tourSkip' }) }), btn('btn--ghost', 'exit', 'أنه الجولة', { onclick: end })]),
       J.ui.tour(t));
   }
@@ -170,7 +170,7 @@
     put('result', g && [g.stage, g.round, r.players, r.teams, r.achievements], g && g.stage === 'reveal' ? () => h('div', { class: 'card' }, J.ui.roundResult(g.roundResult, null, g.id)) : g && g.stage === 'final' ? () => h('div', { class: 'card' }, J.ui.final(g.final, g)) : null);
     put('tour', [J.ui.tourKey && r.tour && J.ui.tourKey(r), r.tour && r.tour.stage], !g && r.tour && !r.pick ? () => tourPanel(r.tour) : null);
     put('players', [!!g, r.players, r.teams, r.teamCount, r.allowRename, r.pick, !!r.tour], () => players(st));
-    put('games', [r.players.filter((p) => p.online).length, r.teams.length, tourSel], g || r.pick || r.tour ? null : () => games(st));
+    put('games', [r.players.filter((p) => p.online).length, r.teams.length, tourSel, tourMix], g || r.pick || r.tour ? null : () => games(st));
     const titled = Object.values(r.board).some((x) => x.length) || Object.keys(r.badges).length || Object.keys(r.achievements).length;
     put('titles', [r.board, r.badges, r.achievements, r.players, r.teams], !g && !r.tour && !r.pick && titled ? () => h('div', { class: 'card stack' }, h('h3', null, J.icon('trophy'), 'الألقاب والإنجازات'), J.ui.teamsBoard()) : null);
   }

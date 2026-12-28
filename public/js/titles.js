@@ -81,7 +81,7 @@
   };
 
   /* ───────── شاشة النهاية: الترتيب، ثم كل لقب مميز يطلع كبير ويطير لاسم صاحبه ───────── */
-  const LEAD = 2400, SHOW = { special: 3600, career: 5600 }, FLY = 750;
+  const LEAD = 2400, SHOW = { special: 6000, career: 8500 }, FLY = 750;
   /** جدول العرض محسوب من وقت الخادم، فالكل يشوف نفس اللحظة، واللي يحدث الصفحة ما يعيده من أول */
   const plan = (fin) => {
     let t = fin.at + LEAD + (fin.podium || 0);                  // جولة الألعاب: بعد ما تخلص منصة التتويج
@@ -104,7 +104,7 @@
         if (el && J.now() < s.land) { el.classList.add('wait'); el.dataset.step = s.i; }
         return el;
       })];
-      return h('li', { class: `rank-row${rank === 1 && pts > 0 ? ' first' : ''}${mine === p.id ? ' me' : ''}`, 'data-pid': p.id, vars: { '--tc': J.teamColor(p.teamId), '--d': Math.min(i, 9) * 90 + 'ms' } },
+      return h('li', { class: `fin-row${rank === 1 && pts > 0 ? ' first' : ''}${mine === p.id ? ' me' : ''}`, 'data-pid': p.id, vars: { '--tc': J.teamColor(p.teamId), '--d': Math.min(i, 9) * 90 + 'ms' } },
         h('b', { class: 'rank-n' }, rank), J.avatar(old, 'sm', true),
         h('div', { class: 'grow rank-who' }, h('div', { class: 'rank-name' }, h('span', { class: 'nm' }, p.name), h('span', { class: 'rank-em' }, J.emblems(old)), !fin.solo && teams.length > 1 && t ? h('span', { class: 'rank-team' }, t.name) : null), h('span', { class: 'titles' }, chips),
           cells.length ? h('span', { class: 'rank-cells' }, cells.map((c) => h('span', { title: c.name }, J.icon(c.icon), c.points[p.id] === undefined ? '–' : c.points[p.id]))) : null),
@@ -118,18 +118,17 @@
   ui.gameInfo = gameInfo;
   /** شريط ألعاب الجولة: اللي خلصت، والحالية، والباقية */
   ui.tourStrip = (t) => h('ol', { class: 'tour-strip' }, t.games.map((id, i) => {
-    const g = gameInfo(id), done = i < t.i || t.stage === 'done';
-    return h('li', { class: done ? 'done' : i === t.i ? 'now' : '', title: g.name }, J.icon(g.icon), h('span', null, g.name));
+    const g = id && gameInfo(id), done = i < t.i || t.stage === 'done';           // اللي ما جا دورها ما يرسلها الخادم أصلا
+    return h('li', { class: done ? 'done' : i === t.i ? 'now' : '', title: g ? g.name : 'مفاجأة' }, g ? [J.icon(g.icon), h('span', null, g.name)] : h('b', null, '؟'));
   }));
   /** ترتيب الجولة بين الألعاب، أو نتيجتها النهائية */
   ui.tour = (t, mine) => {
     const last = t.results[t.results.length - 1];
     if (t.stage !== 'done') {
-      const next = gameInfo(t.next);
       if (t.stage !== 'standing' && !t.played) return h('div', { class: 'stack tour' }, h('div', { class: 'win-banner center' }, J.icon('trophy'), 'جولة ألعاب'), ui.tourStrip(t));
       const box = h('div', { class: 'stack tour' }, h('div', { class: 'win-banner center' }, J.icon('trophy'), 'ترتيب الجولة'), ui.tourStrip(t),
         ui.finalBoard({ at: 0, titles: {}, playerPoints: t.points, solo: true, gain: last ? last.points : null }, mine),
-        h('div', { class: 'tour-next' }, 'اللعبة الجاية', J.icon(next.icon), h('b', null, next.name)));
+        h('div', { class: 'tour-next' }, J.icon('sparkles'), h('b', null, t.i + 1 === t.games.length ? 'باقي لعبة وحدة، مفاجأة' : 'اللعبة الجاية مفاجأة')));
       if (t.stage === 'standing') ui.animateRanks(box, t);
       return box;
     }
@@ -158,7 +157,7 @@
 
   let live = null;
   const stop = () => { if (!live) return; live.timers.forEach(clearTimeout); if (live.el) live.el.remove(); document.querySelectorAll('.fly').forEach((x) => x.remove()); live = null; };
-  const row = (pid) => J.$(`.rank-row[data-pid="${pid}"]`);
+  const row = (pid) => J.$(`.fin-row[data-pid="${pid}"]`);
   function land(s) {
     for (const pid of s.pids) {
       const r = row(pid);

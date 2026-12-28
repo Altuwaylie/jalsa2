@@ -76,5 +76,19 @@ test('العروض: بداية ثم لعبة، والهوست يقدر يتخط�
   g.h('h:tourEnd'); assert.strictEqual(g.r.tour.final.podium, platform.tour.podiumSeconds * 1000);
   Object.assign(platform.tour, { openerSeconds: 0, spinSeconds: 0 });
 });
+test('اللعبة الجاية سر لين يجي وقتها، والخلط يحافظ على نفس الألعاب', () => {
+  Object.assign(platform.tour, { openerSeconds: 9, spinSeconds: 5 });
+  const g = mk(4), t = () => g.r.publicState().tour; g.h('h:startTour', { games: ['ratibha', 'kammilha', 'asbiqhum'], mix: true });
+  assert.deepStrictEqual([...g.r.tour.games].sort(), ['asbiqhum', 'kammilha', 'ratibha']); assert.deepStrictEqual(t().games, [null, null, null]); assert.strictEqual(t().next, null);
+  g.h('h:tourNext'); assert.strictEqual(t().next, g.r.tour.games[0]); assert.deepStrictEqual(t().games.slice(1), [null, null]); g.h('h:tourNext'); assert.ok(t().games[0]); play(g, [2, 1, 0, 0]);
+  assert.strictEqual(t().stage, 'standing'); assert.ok(t().games[0] && !t().games[1] && !t().next); g.h('h:tourEnd');
+  Object.assign(platform.tour, { openerSeconds: 0, spinSeconds: 0 });
+});
+test('تنسيقات المنصة ما تتضارب مع كلاسات الألعاب', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../public/css/globals.css'), 'utf8'), dir = path.join(__dirname, '../public/js');
+  const mine = new Set(['titles.js', 'stage.js'].flatMap((f) => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/class: [`']([\w -]+)/g)].flatMap((m) => m[1].split(' '))));
+  for (const g of registry.list()) for (const m of fs.readFileSync(path.join(__dirname, '..', g.client), 'utf8').matchAll(/class: [`']([\w -]+)/g)) for (const c of m[1].split(' ')) assert.ok(!/^(jshow|st-|pod|reel|curtain|fin-|rank$|rank--|show|pick-(team|men|man|left)|tour|career)/.test(c), `${g.id}: ${c}`);
+  assert.ok(mine.size > 20 && (css.match(/\.stage-in\s*\{/g) || []).length <= 1);
+});
 console.log(`${process.exitCode ? '❌' : '✅'} جولة الألعاب والفرق: ${n}/${total}`);
 process.exit();

@@ -246,12 +246,12 @@ class Room {
   }
 
   /* ───────── جولة الألعاب ───────── */
-  startTour(ids) {
+  startTour(ids, mix) {
     if (this.phase !== 'lobby') throw new Error('فيه لعبة شغالة الحين');
     const online = [...this.players.values()].filter((p) => p.online).length;
     const games = valid(ids).filter((id) => registry.get(id).rules.minPlayers <= online);
     if (games.length < 2) throw new Error('اختار لعبتين أو أكثر للجولة');
-    this.tour = new Tour(this, games);
+    this.tour = new Tour(this, mix ? shuffle(games) : games);
     this.tourBack = this._snapshot();
     this.phase = 'tour';
     this._tourShow('opener', this.platform.tour.openerSeconds, () => this._tourSpin());
@@ -455,7 +455,7 @@ class Room {
       case 'h:pickFill': if (this.pick) this.fillTeams(); break;
       case 'h:pickStart': this.startPicked(); break;
       case 'h:pickCancel': this.cancelPick(); break;
-      case 'h:startTour': this.startTour(msg.games); break;
+      case 'h:startTour': this.startTour(msg.games, !!msg.mix); break;
       case 'h:tourNext': this.nextInTour(); break;
       case 'h:tourSkip': this.skipInTour(); break;
       case 'h:tourEnd': this.endTour(); break;

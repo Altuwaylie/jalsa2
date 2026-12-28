@@ -39,6 +39,8 @@
 .qbl-man.out{opacity:.5;text-decoration:line-through}
 .qbl-man.now{background:var(--c-primary);border-color:var(--c-primary);color:var(--c-text-inverse);transform:scale(1.15)}
 .qbl-man.now i{color:var(--c-gold)}
+.qbl-lost{direction:ltr;unicode-bidi:isolate;color:var(--c-danger);font-size:1.5em;animation:pop .3s ease both}
+.qbl-msg .qbl-lost{font-size:38px;font-weight:700}
 .qbl-man.won{background:var(--c-success);border-color:var(--c-success);color:var(--c-text-inverse)}
 .qbl-turn{display:flex;align-items:center;justify-content:center;gap:.7em;font-weight:700;font-size:1.25em;min-height:3.4em}
 .qbl-turn .qbl-num{font-size:3em;color:var(--c-danger);min-width:1em}
@@ -83,9 +85,9 @@
       steps: [
         { icon: 'bell', text: 'اضغط «احجز» في أي وقت. اللي يحجز أول يجاوب أول، حتى لو حجز قبل يشوف السؤال.' },
         { icon: 'clock', text: 'لما يجي دورك عندك 3 ثواني بس تختار فيها الجواب.' },
-        { icon: 'x-circle', text: 'غلطت أو خلص وقتك؟ الدور يروح للي حجز بعدك، والجواب الغلط ينشطب.' },
+        { icon: 'x-circle', text: 'غلطت أو خلص وقتك؟ ينخصم منك. حجزت قبل السؤال تخسر النقاط كاملة، وبعده تخسر نصها.' },
       ],
-      win: 'من أول محاولة 100 نقطة، وكل غلطة قبلك تنقصها 20.',
+      win: 'من أول محاولة 100 نقطة، وكل غلطة قبلك تنقصها 20. واللي ما وصله الدور ما يخسر شي.',
     },
     coach(v, role) {
       if (v.stage === 'reveal') return null;
@@ -94,7 +96,7 @@
         if (m.turn) return { text: 'دورك الآن! اختار الجواب', icon: 'alert', mine: true };
         if (m.out) return { text: 'راح دورك، شوف مين يخطفها', icon: 'eye' };
         if (m.booked) return { text: 'حجزت لك دور', sub: m.ahead ? `قدامك ${m.ahead}` : 'أنت الجاي، خلك جاهز', icon: 'check-circle' };
-        return v.stage === 'look' ? { text: 'تحس تعرفها؟ احجز قبل السؤال!', icon: 'bell' } : { text: 'احجز دورك قبلهم!', icon: 'bell' };
+        return v.stage === 'look' ? { text: 'تحس تعرفها؟ احجز قبل السؤال!', sub: 'بس لو غلطت تخسر النقاط كاملة', icon: 'bell' } : { text: 'احجز دورك قبلهم!', sub: 'الغلط ينقصك نص النقاط', icon: 'bell' };
       }
       return v.stage === 'look' ? { text: 'شوفوا الأجوبة، والسؤال جاي', icon: 'bell' } : name ? { text: `الدور على ${name}`, icon: 'clock' } : { text: 'مين يحجز ويجاوب؟', icon: 'bell' };
     },
@@ -116,7 +118,7 @@
           if (k === last) return;
           const was = last; last = k; act.textContent = '';
           if (m.turn) act.append(h('div', { class: 'qbl-msg now' }, h('b', null, 'دورك الآن!'), h('div', { class: 'qbl-num', 'data-deadline': vv.turn.endsAt, 'data-total': vv.turn.total }, Math.ceil(vv.turn.total / 1000))));
-          else if (m.out) act.append(h('div', { class: 'qbl-msg' }, J.icon('x-circle', 40), h('div', null, h('b', null, 'راح دورك'), h('span', { class: 'muted' }, 'تتعوض السؤال الجاي'))));
+          else if (m.out) act.append(h('div', { class: 'qbl-msg' }, J.icon('x-circle', 40), h('div', null, h('b', null, 'راح دورك'), h('span', { class: 'muted' }, 'تتعوض السؤال الجاي')), m.lost ? h('span', { class: 'qbl-lost' }, '-' + m.lost) : null));
           else if (m.booked) { act.append(h('div', { class: 'qbl-msg ok' }, J.icon('check-circle', 40), h('div', null, h('b', null, 'حجزت لك دور'), h('span', null, `ترتيبك ${m.place}${m.ahead ? `، وقدامك ${m.ahead}` : '، وأنت الجاي'}`)))); if (was === 'buzz') J.sfx.play('join'); }
           else act.append(h('button', { type: 'button', class: 'qbl-buzz', onpointerdown: (e) => { if (e.button) return; J.act('book'); J.sfx.play('vote'); if (navigator.vibrate) { try { navigator.vibrate(40); } catch (x) { /* تجاهل */ } } }, onclick: () => J.act('book') }, J.icon('bell'), 'احجز'));
         };
@@ -136,7 +138,7 @@
           if (k !== last) {
             last = k; turn.textContent = '';
             if (vv.turn) turn.append(J.avatar(J.player(vv.turn.pid)), `الدور على ${J.player(vv.turn.pid).name}`, h('span', { class: 'qbl-num', 'data-deadline': vv.turn.endsAt, 'data-tick': '1' }, 3));
-            else if (vv.last) turn.append(J.icon(vv.last.optionId ? 'x-circle' : 'hourglass'), `${J.player(vv.last.pid).name} ${vv.last.optionId ? 'غلط!' : 'خلص وقته!'}`);
+            else if (vv.last) turn.append(J.icon(vv.last.optionId ? 'x-circle' : 'hourglass'), `${J.player(vv.last.pid).name} ${vv.last.optionId ? 'غلط!' : 'خلص وقته!'}`, vv.last.lost ? h('span', { class: 'qbl-lost' }, '-' + vv.last.lost) : '');
             else if (vv.waitAt) turn.append(J.icon('bell'), 'مين يحجز؟', h('span', { class: 'qbl-num', 'data-deadline': vv.waitAt }));
           }
           const s = JSON.stringify(vv.queue);

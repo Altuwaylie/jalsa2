@@ -55,9 +55,13 @@ module.exports = {
       end();
       return true;
     }
+    /** نقاط المحاولة الجاية: تنقص مع كل غلطة قبلها */
+    const worth = () => R.pointsByTry[Math.min(S.tries.length, R.pointsByTry.length - 1)];
     function miss(pid, optionId) {
       if (S.stage !== 'ask' || !S.turn || S.turn.pid !== pid) return;
-      S.tries.push({ pid, optionId });
+      const lost = Math.round(worth() * (S.blind.has(pid) ? R.penalty.blind : R.penalty.after));
+      S.tries.push({ pid, optionId, lost });
+      if (lost) { ctx.award(pid, -lost); ctx.stat(pid, 'lost', lost); }
       ctx.stat(pid, optionId ? 'wrong' : 'timeout', 1);
       if (optionId) S.dead.add(optionId);
       S.turn = null; S.gap = true;
@@ -100,7 +104,7 @@ module.exports = {
         if (!o || S.dead.has(o.id)) return;
         ctx.stat(pid, 'answers', 1);
         if (o.id !== S.right) return miss(pid, o.id);
-        const points = R.pointsByTry[Math.min(S.tries.length, R.pointsByTry.length - 1)];
+        const points = worth();
         S.winner = { pid, points, ms: ctx.now() - S.turn.at, tries: S.tries.length };
         ctx.award(pid, points);
         ctx.stat(pid, 'correct', 1);
@@ -127,14 +131,14 @@ module.exports = {
         if (S.stage !== 'look') { v.q = S.q; v.category = S.category; }                    // السؤال ما ينرسل لأحد قبل وقته
         if (role === 'player' && S.roster.includes(pid)) {
           const at = S.queue.indexOf(pid);
-          v.me = { booked: at >= 0, place: at + 1, turn: !!S.turn && S.turn.pid === pid, out: S.tries.some((t) => t.pid === pid), ahead: at < 0 ? 0 : S.queue.slice(0, at).filter((id) => !S.tries.some((t) => t.pid === id)).length };
+          v.me = { booked: at >= 0, blind: S.blind.has(pid), lost: (S.tries.find((t) => t.pid === pid) || {}).lost || 0, place: at + 1, turn: !!S.turn && S.turn.pid === pid, out: S.tries.some((t) => t.pid === pid), ahead: at < 0 ? 0 : S.queue.slice(0, at).filter((id) => !S.tries.some((t) => t.pid === id)).length };
         }
         if (S.stage === 'reveal') {
           v.right = S.right; v.winner = S.winner;
           const text = (id) => S.options.find((o) => o.id === id).text;
           v.review = S.queue.map((id) => {
             const t = S.tries.find((x) => x.pid === id), w = S.winner && S.winner.pid === id;
-            return { id, ok: w ? true : t ? false : null, text: w ? text(S.right) : t && t.optionId ? text(t.optionId) : t ? 'ما لحق يجاوب' : 'ما وصله الدور', reason: w ? `جاوب في ${(S.winner.ms / 1000).toFixed(1)} ثانية، +${S.winner.points} نقطة` : t ? 'راح دوره' : 'سبقوه' };
+            return { id, ok: w ? true : t ? false : null, text: w ? text(S.right) : t && t.optionId ? text(t.optionId) : t ? 'ما لحق يجاوب' : 'ما وصله الدور', reason: w ? `جاوب في ${(S.winner.ms / 1000).toFixed(1)} ثانية، +${S.winner.points} نقطة` : t ? (t.lost ? `انخصم منه ${t.lost} نقطة` : 'راح دوره') : 'سبقوه' };
           });
         }
         return v;

@@ -54,7 +54,8 @@
   J.player = (id) => (J.state ? J.state.room.players.find((p) => p.id === id) : null) || { id, name: '—', avatar: '', teamId: null };
   J.team = (id) => (J.state ? J.state.room.teams.find((t) => t.id === id) : null);
   J.teamColor = (id) => { const t = J.team(id); return t ? t.color : 'var(--team-0)'; };
-  J.avatar = (p, size) => h('div', { class: 'avatar' + (size ? ' avatar--' + size : '') + (p.online === false ? ' off' : ''), vars: { '--tc': J.teamColor(p.teamId) } }, J.avatarArt(p));
+  /** bare: بدون الوسام على الطرف (للقوائم اللي تعرض الأوسمة جنب الاسم) */
+  J.avatar = (p, size, bare) => h('div', { class: 'avatar' + (size ? ' avatar--' + size : '') + (p.online === false ? ' off' : ''), vars: { '--tc': J.teamColor(p.teamId) } }, J.avatarArt(p), !bare && p.career && p.career.length && J.emblem ? J.emblem(p.career[0], 'emblem--pin') : null);
   J.teamIcon = (t, size) => J.icon(t && t.icon ? t.icon : 'users', size);
   J.logo = (small) => h('span', { class: 'logo' }, J.icon('jalsa'), h('span', null, h('span', { class: 'logo-text' }, J.cfg ? J.cfg.brand.name : 'جلسة'), small ? h('small', null, small) : null));
 
@@ -75,7 +76,7 @@
   J.achChip = (key, count) => {
     const a = (J.cfg.achievements || {})[key];
     if (!a) return null;
-    return h('span', { class: 'chip-ach ' + a.tone, title: `${a.desc} (${a.game})` }, J.icon(a.icon), a.label, count > 1 ? h('span', { class: 'n' }, '\u00d7' + count) : null);
+    return h('span', { class: 'chip-ach ' + a.tone + (a.tour ? ' cup' : ''), title: `${a.desc} (${a.game})` }, J.icon(a.icon), a.label, count > 1 ? h('span', { class: 'n' }, '\u00d7' + count) : null);
   };
   /** إنجازات اللاعب جنب اسمه: القوية أول، والباقي كرقم */
   J.playerAchievements = (pid, only) => {
@@ -163,6 +164,17 @@
       o.start(t0);
       o.stop(t0 + dur + 0.03);
     },
+    /** ضجيج مفلتر: أساس الطبول والهواء والتشجيع */
+    noise(dur, vol, f0, f1, delay = 0, type = 'lowpass', attack = 0.01) {
+      const c = this.ctx;
+      if (!c || this.muted || c.state !== 'running') return;
+      if (!this.buf) { this.buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const t0 = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      s.buffer = this.buf; s.loop = true;
+      f.type = type; f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + attack); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      s.connect(f).connect(g).connect(c.destination); s.start(t0, Math.random()); s.stop(t0 + dur + 0.05);
+    },
     play(name) {
       const t = this.tone.bind(this);
       switch (name) {
@@ -177,6 +189,15 @@
         case 'coach': t(620, 0.1, 'triangle', 0.13); t(930, 0.18, 'triangle', 0.13, 0.1); break;
         case 'award': [659, 784, 988, 1318].forEach((f, i) => t(f, 0.2, 'triangle', 0.15, i * 0.1)); break;
         case 'oops': t(392, 0.18, 'triangle', 0.14); t(330, 0.18, 'triangle', 0.14, 0.18); t(233, 0.5, 'triangle', 0.14, 0.36, 180); break;
+        case 'stick': t(760, 0.07, 'triangle', 0.16); t(1140, 0.16, 'triangle', 0.16, 0.06); break;
+        case 'whoosh': this.noise(0.55, 0.3, 300, 3200, 0, 'bandpass', 0.22); break;
+        case 'boom': t(150, 0.7, 'sine', 0.55, 0, 38); t(75, 0.9, 'sine', 0.4, 0, 30); this.noise(0.35, 0.35, 900, 90); break;
+        case 'pop': t(420, 0.09, 'triangle', 0.18, 0, 900); break;
+        case 'reel': t(1400, 0.03, 'square', 0.06); this.noise(0.04, 0.14, 2600, 1800, 0, 'bandpass'); break;
+        case 'count': t(440, 0.22, 'triangle', 0.24); t(110, 0.3, 'sine', 0.35, 0, 60); break;
+        case 'go': [523, 784, 1046].forEach((f) => t(f, 0.55, 'triangle', 0.14)); break;
+        case 'drum': for (let i = 0; i < 34; i++) this.noise(0.07, 0.05 + i * 0.006, 420, 160, i * 0.068); break;
+        case 'cheer': this.noise(3.4, 0.2, 900, 1500, 0, 'bandpass', 0.7); this.noise(2.8, 0.1, 2200, 1700, 0.2, 'bandpass', 0.9); for (let i = 0; i < 26; i++) this.noise(0.05, 0.12, 1800, 1100, 0.4 + i * 0.09 + Math.random() * 0.05, 'bandpass'); break;
         case 'timeup': [880, 660, 440].forEach((f, i) => t(f, 0.24, 'square', 0.14, i * 0.22)); t(200, 0.7, 'sawtooth', 0.14, 0.7, 90); break;
         case 'vote': t(440, 0.09, 'triangle'); t(554, 0.12, 'triangle', 0.16, 0.09); break;
         case 'reveal': t(140, 0.5, 'sine', 0.3, 0, 55); [392, 494, 587].forEach((f) => t(f, 0.6, 'triangle', 0.1, 0.18)); break;
@@ -272,11 +293,13 @@
           J.offset = m.now - Date.now();
           J.state = m;
           opts.onState && opts.onState(m);
+          if (J.ui.finaleSync) { J.ui.finaleSync(m); J.ui.stageSync(m); J.ui.curtainSync(m); }
         } else if (m.t === 'cue') {
           sfx.play(m.name);
           if (m.name === 'fanfare') J.fx.confetti(180, 1);
           opts.onCue && opts.onCue(m.name);
-        } else if (m.t === 'toast') J.toast(m.msg, m.kind);
+        } else if (m.t === 'career') J.career && J.career.save(m.c);
+        else if (m.t === 'toast') J.toast(m.msg, m.kind);
         else if (m.t === 'alert') J.alert(m.msg, m.kind);
         else if (m.t === 'join:pending') opts.onPending && opts.onPending(m);
         else if (m.t === 'join:rejected') opts.onRejected && opts.onRejected(m.msg);

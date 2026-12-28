@@ -43,7 +43,7 @@
       if (teams.length && !team) return bad('اختار فريقك أول');
       code = c;
       localStorage.setItem('jalsa.name', n);
-      joinMsg = { t: needsOk ? 'player:request' : 'player:join', code, name: n, teamId: team, token: (store.get() || {}).token };
+      joinMsg = { t: needsOk ? 'player:request' : 'player:join', code, name: n, teamId: team, token: (store.get() || {}).token, career: J.career.get() };
       J.send(joinMsg);
     };
     root.append(h('div', { class: 'center' }, J.logo()),
@@ -52,7 +52,8 @@
         info && info.playing ? h('div', { class: 'note' }, J.icon('play'), h('span', null, `الشلة تلعب ${info.game} الحين. اطلب الدخول وتلحق عليهم`)) : null,
         h('label', { class: 'lbl', for: 'jn' }, 'اسمك'), nameIn,
         teams.length ? [h('div', { class: 'lbl' }, 'اختار فريقك'), teamBox] : null, err,
-        h('button', { class: 'btn btn--primary btn--lg btn--block', type: 'submit' }, J.icon('door'), needsOk ? 'اطلب الدخول' : 'ادخل')));
+        h('button', { class: 'btn btn--primary btn--lg btn--block', type: 'submit' }, J.icon('door'), needsOk ? 'اطلب الدخول' : 'ادخل')),
+      h('div', { class: 'center' }, J.ui.careerButton()));
   }
   function showPending(m) {
     joined = false; root.textContent = '';
@@ -72,9 +73,10 @@
     const p = me();
     const t = J.team(p.teamId);
     header.textContent = '';
-    header.append(J.avatar(p),
-      h('div', { class: 'grow' }, h('div', { class: 'pl-name' }, p.name), t && state.room.teams.length > 1 ? h('span', { class: 'badge badge--team', vars: { '--tc': t.color } }, J.teamIcon(t), t.name) : null),
-      state.game ? h('span', { class: 'badge badge--accent' }, J.icon(state.game.icon), state.game.stage === 'final' ? 'النهاية' : `جولة ${state.game.round}/${state.game.totalRounds}`) : '');
+    header.append(J.avatar(p, null, true),
+      h('div', { class: 'grow' }, h('div', { class: 'pl-name' }, p.name, ' ', J.emblems(p)), t && state.room.teams.length > 1 ? h('span', { class: 'badge badge--team', vars: { '--tc': t.color } }, J.teamIcon(t), t.name) : null),
+      state.game && state.game.stage !== 'final' ? h('span', { class: 'badge badge--accent' }, J.icon(state.game.icon), `جولة ${state.game.round}/${state.game.totalRounds}`) : '',
+      !state.game || state.game.stage === 'final' ? J.ui.careerButton() : '');
   }
 
   /* ───────── اللوبي ───────── */
@@ -169,15 +171,18 @@
     if (!root.contains(frame)) { root.textContent = ''; root.append(frame); }
     renderHeader(state);
     coach.sync(state, myId);
-    if (!state.game) renderLobby(state); else renderGame(state);
+    const r = state.room;
+    if (!state.game && r.pick) J.mountKeyed(body, 'pick:' + JSON.stringify([r.players.map((p) => [p.id, p.name, p.teamId, p.avatar]), r.teams, r.pick]), () => { body.append(h('div', { class: 'card' }, J.ui.pickBoard(r, myId))); }, {});
+    else if (!state.game && r.tour) J.mountKeyed(body, J.ui.tourKey(r), () => { body.append(h('div', { class: 'card' }, J.ui.tour(r.tour, myId))); }, {});
+    else if (!state.game) renderLobby(state); else renderGame(state);
   }
 
   J.connect({
     role: 'player',
     hello: () => {
-      if (joinMsg) return { ...joinMsg, token: (store.get() || {}).token };
+      if (joinMsg) return { ...joinMsg, token: (store.get() || {}).token, career: J.career.get() };
       const s = store.get();
-      if (code && s && s.token) { joinMsg = { t: 'player:join', code, name: lastName() || 'لاعب', token: s.token }; return joinMsg; }
+      if (code && s && s.token) { joinMsg = { t: 'player:join', code, name: lastName() || 'لاعب', token: s.token, career: J.career.get() }; return joinMsg; }
       return null;
     },
     onWelcome: (m) => {

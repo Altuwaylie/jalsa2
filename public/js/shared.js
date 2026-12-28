@@ -32,8 +32,8 @@
         titles.push(...J.playerAchievements(p.id, opts.achievements ? opts.achievements[p.id] || [] : null));
         const delta = opts.deltas && opts.deltas[p.id] != null ? opts.deltas[p.id] : null;
         col.append(h('div', { class: 'member' + (opts.mine === p.id ? ' me' : '') },
-          J.avatar(p, 'sm'),
-          h('span', { class: 'nm' }, p.name),
+          J.avatar(p, 'sm', true),
+          h('span', { class: 'nm' }, p.name), J.emblems(p),
           h('span', { class: 'titles' }, titles),
           delta != null && J.cfg.display.showPointsOnReveal ? h('span', { class: 'delta' }, (delta > 0 ? '+' : '') + delta) : null,
           opts.points && J.cfg.display.showPointsOnReveal ? h('span', { class: 'delta' }, opts.points[p.id] || 0) : null));
@@ -54,21 +54,20 @@
   /** النتيجة النهائية للعبة */
   ui.final = (fin, game, mine) => {
     const room = J.state.room;
-    const ids = new Set(Object.keys(fin.playerPoints));
     const wrap = h('div', { class: 'stack slide-up', style: 'width:100%' });
     if (fin.winners.length) {
       const names = fin.winners.map((id) => { const t = J.team(id); return t ? t.name : ''; }).join(' و ');
       wrap.append(h('div', { class: 'win-banner center' }, J.icon('trophy'), (fin.winners.length > 1 ? 'تعادل بين ' : 'الفايز: ') + names));
     } else if (room.teams.length === 1) {
-      wrap.append(h('div', { class: 'win-banner center' }, J.icon('trophy'), 'ألقاب ' + game.name));
+      wrap.append(h('div', { class: 'win-banner center' }, J.icon('trophy'), 'ترتيب ' + game.name));
     } else {
       wrap.append(h('div', { class: 'win-banner center' }, J.icon('trophy'), 'تعادل!'));
     }
     if (room.teams.length > 1 && J.cfg.display.showPointsOnReveal) {
       wrap.append(h('div', { class: 'row', style: 'justify-content:center' }, room.teams.map((t) =>
-        h('span', { class: 'badge badge--team badge--auto', vars: { '--tc': t.color }, style: 'font-size:1em' }, J.teamIcon(t), `${t.name}: `, h('b', null, String(fin.teamPoints[t.id] || 0))))));
+        h('span', { class: 'badge badge--team badge--auto', vars: { '--tc': t.color, 'font-size': '1em' } }, J.teamIcon(t), `${t.name}: `, h('b', null, String(fin.teamPoints[t.id] || 0))))));
     }
-    wrap.append(ui.teamsBoard({ ids, titles: ui.titlesByPlayer(fin.titles), points: fin.playerPoints, achievements: null, mine, temp: { key: `final:${game.id}`, seconds: J.cfg.display.titleBadgeSecondsFinal } }));
+    wrap.append(ui.finalBoard(fin, mine));
     return wrap;
   };
 
@@ -76,7 +75,7 @@
   ui.intro = (game) => h('div', { class: 'tv-stage' },
     h('div', { class: 'ic-badge pop', style: '--icon-xl:clamp(90px,9vw,160px)' }, J.icon(game.icon)),
     h('div', { class: 'tv-hero' }, game.name),
-    h('div', { class: 'badge badge--accent badge--auto', style: 'font-size:1.1em' }, `الجولة ${game.round} من ${game.totalRounds}`));
+    h('div', { class: 'badge badge--accent badge--auto', style: 'font-size:1.1em' }, game.isLast && game.totalRounds > 1 ? 'الجولة الأخيرة' : `الجولة ${game.round} من ${game.totalRounds}`));
 
   /** إعلان بارز قبل الجولة (مثل عقوبة جرهم): يطلع لحاله على كل الشاشات مع عد تنازلي */
   ui.notice = (game) => { const n = game.notice; return h('div', { class: 'notice', role: 'alert' },
@@ -105,10 +104,20 @@
    * يرجع { text, sub, icon, mine }. mine = الدور عليك أنت (لون أقوى واهتزاز خفيف بالجوال).
    */
   ui.coachFor = (state, role, meId) => {
-    const g = state.game;
+    const g = state.game, r = state.room;
+    if (!g && r.pick) {
+      const p = r.players.find((x) => x.id === meId), t = p && J.team(p.teamId), name = ui.gameInfo(r.pick.gameId).name;
+      if (role === 'player') return t ? { text: `أنت مع ${t.name}`, sub: r.pick.free ? 'تقدر تغير فريقك قبل يبدا الهوست' : 'ننتظر الباقين والهوست يبدا', icon: 'check-circle' } : { text: 'اختار فريقك', sub: `${name} تنلعب فرق. اختار زين، ما تقدر تغير بعدين إلا إذا سمح الهوست`, icon: 'users', mine: true };
+      return role === 'tv' ? { text: 'اختاروا فرقكم من جوالاتكم', sub: `الحين بنلعب ${name}`, icon: 'users' } : { text: 'اللاعبين يختارون فرقهم', sub: 'تقدر تنقل أي واحد بنفسك', icon: 'users' };
+    }
+    if (!g && r.tour) {
+      if (r.tour.stage === 'done') return { text: 'خلصت الجولة! شوفوا البطل والألقاب', icon: 'trophy' };
+      if (r.tour.stage !== 'standing') return { text: r.tour.stage === 'opener' ? 'جولة الألعاب بتبدا، استعدوا' : 'اللعبة الجاية جاية', icon: 'play' };
+      return role === 'host' ? { text: `ابدا ${ui.gameInfo(r.tour.next).name} لما تجهزون`, icon: 'play', mine: true } : { text: `ننتظر الهوست يبدا ${ui.gameInfo(r.tour.next).name}`, icon: 'hourglass' };
+    }
     if (!g) return null;
     if (g.stage === 'intro') return g.guide || g.notice ? null : { text: `الجولة ${g.round} بتبدا، استعدوا`, icon: 'play' };
-    if (g.stage === 'final') return { text: 'خلصت اللعبة! شوفوا الألقاب والإنجازات', icon: 'trophy' };
+    if (g.stage === 'final') return { text: 'خلصت اللعبة! شوفوا الترتيب والألقاب', icon: 'trophy' };
     if (role === 'player' && !g.participant) return null;
     const mod = J.games[g.id];
     const c = g.view && mod && mod.coach ? mod.coach(g.view, role, meId) : null;
@@ -121,7 +130,7 @@
     let last = '';
     el.sync = (state, meId) => {
       const c = ui.coachFor(state, role, meId);
-      const key = c ? [state.game.stage, state.game.round, c.text, c.sub, c.mine].join('|') : '';
+      const key = c ? [state.game && state.game.stage, state.game && state.game.round, c.text, c.sub, c.mine].join('|') : '';
       if (key === last) return;
       last = key;
       el.classList.toggle('hidden', !c);

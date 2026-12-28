@@ -23,7 +23,9 @@ module.exports = {
   tagline: 'مواطنين ومجرمين، ومين يمسك الحكومة؟',
   clientScript: 'jurhum.client.js',
   rules,
-  lateJoin: false,                 // الأدوار تتوزع مرة وحدة أول اللعبة، فاللي يدخل بالنص ينتظر اللعبة الجاية
+  lateJoin: false,
+  /** اللعبة فريقين بالسر (مواطنين ومجرمين): كل أعضاء الفريق اللي فاز فايزين */
+  sideWinners: ({ pids, stat }) => pids.filter((id) => stat(id, 'wonCriminal') + stat(id, 'wonCitizen') > 0),                 // الأدوار تتوزع مرة وحدة أول اللعبة، فاللي يدخل بالنص ينتظر اللعبة الجاية
   helpers: { criminalCountFor },
 
   createInstance(ctx) {

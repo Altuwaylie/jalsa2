@@ -1,7 +1,9 @@
 const theme = require('../config/theme.config');
 const registry = require('./registry');
 const { GameSession } = require('./session');
+const { Tour, valid } = require('./tour');
 const { Ledger, computeTitles } = require('./ledger');
+const career = require('./career');
 const { shuffle, uid, cleanText, normalizeAr } = require('./util');
 
 class Room {
@@ -12,7 +14,9 @@ class Room {
     this.hosts = new Set();
     this.tvs = new Set();
     this.players = new Map();       // id → player
-    this.phase = 'lobby';           // lobby | game
+    this.phase = 'lobby';           // lobby | pick (اختيار الفرق) | game | tour (ترتيب جولة الألعاب)
+    this.pick = null;               // { gameId, free, back } لوحة «انضم لفريق»
+    this.tour = null;               // جولة ألعاب شغالة
     this.session = null;
     this.allowRename = platform.players.defaultAllowRename;
     this.ledger = new Ledger();     // النقاط والإحصائيات التراكمية (الربط المستمر بين الألعاب)
@@ -117,11 +121,14 @@ class Room {
     const p = {
       id: uid(8), token: uid(20), name: nm,
       avatar: this._autoAvatar(),
-      teamId: this.teams.some((t) => t.id === teamId) ? teamId : this._smallestTeam(), conn: null, online: false, canRename: null,
+      teamId: this.pick ? null : this.teams.some((t) => t.id === teamId) ? teamId : this._smallestTeam(), conn: null, online: false, canRename: null, career: career.blank(),
     };
     this.players.set(p.id, p);
     return p;
   }
+  /** سجل الألقاب الثابتة الجاي من جهاز اللاعب */
+  mergeCareer(p, raw) { p.career = career.merge(p.career, career.clean(raw)); career.award(p.career); }
+  sendCareer(p) { if (p.conn) p.conn.send(JSON.stringify({ t: 'career', c: p.career })); }
   canRename(p) { return p.canRename === null ? this.allowRename : p.canRename; }
   removePlayer(pid) {
     const p = this.players.get(pid);
@@ -130,6 +137,7 @@ class Room {
     this.ledger.remove(pid);
     this.badges.delete(pid);
     this.achievements.delete(pid);
+    if (this.tour) this.tour.remove(pid);
     if (this.session) this.session.removePlayer(pid);
     if (p.conn) { p.conn.send(JSON.stringify({ t: 'kicked' })); p.conn.close(1000); }
   }
@@ -137,18 +145,18 @@ class Room {
   /* ───────── طلبات الانضمام (باركود الشاشة، أو أي دخول جديد واللعبة شغالة) ───────── */
   /** الفرق اللي يقدر اللاعب الجديد يختار منها. وقت اللعبة: الفرق المشاركة فيها فقط */
   joinableTeams() {
-    if (this.teams.length <= 1) return [];
+    if (this.teams.length <= 1 || this.pick) return [];                  // وقت اختيار الفرق: يدخل ويختار من اللوحة
     const inGame = this.session ? new Set([...this.session.participants].map((id) => (this.players.get(id) || {}).teamId)) : null;
     return this.teams.filter((t) => !inGame || inGame.has(t.id))
       .map((t) => ({ id: t.id, name: t.name, icon: t.icon, color: t.color, count: [...this.players.values()].filter((p) => p.teamId === t.id).length }));
   }
-  requestJoin(conn, name, teamId) {
+  requestJoin(conn, name, teamId, saved) {
     const nm = this.checkName(name);
     if (this.isFull()) throw new Error('الغرفة مليانة');
     this.dropRequest(conn);
     if (this.requests.size >= this.platform.join.maxPending) throw new Error('فيه طلبات كثيرة عند الهوست، جرب بعد شوي');
     const team = this.joinableTeams().find((t) => t.id === teamId);
-    const r = { id: uid(8), name: nm, teamId: team ? team.id : null, conn };
+    const r = { id: uid(8), name: nm, teamId: team ? team.id : null, conn, career: saved };
     this.requests.set(r.id, r);
     conn.joinReq = r.id;
     conn.on('close', () => { if (this.requests.delete(r.id)) this.broadcast(); });
@@ -170,6 +178,7 @@ class Room {
     const teams = this.joinableTeams();
     const pick = [teamId, r.teamId].find((id) => teams.some((t) => t.id === id)) || (teams.length ? [...teams].sort((a, b) => a.count - b.count)[0].id : null);
     const p = this.addPlayer(r.name, pick);                             // لو الغرفة امتلت يطلع خطأ للهوست ويبقى الطلب
+    this.mergeCareer(p, r.career);
     this.requests.delete(reqId); r.conn.joinReq = null;
     if (this.onAccept) this.onAccept(r.conn, p);
     const t = this.teams.length > 1 ? this.teams.find((x) => x.id === p.teamId) : null;
@@ -178,7 +187,7 @@ class Room {
 
   /* ───────── الألعاب ───────── */
   startGame(gameId) {
-    if (this.phase !== 'lobby') throw new Error('فيه لعبة شغالة الحين');
+    if (this.phase === 'game') throw new Error('فيه لعبة شغالة الحين');
     const mod = registry.get(gameId);
     if (!mod) throw new Error('ما لقينا هذي اللعبة');
     const online = [...this.players.values()].filter((p) => p.online);
@@ -189,12 +198,114 @@ class Room {
     }
     this.session = new GameSession(this, mod, online.map((p) => p.id));
     this.phase = 'game';
+    this.pick = null;
     this.session.start();
   }
+  /** نهاية اللعبة: وقت الجولة نروح لترتيب الجولة، وإلا نرجع لصفحة الألعاب */
   endGame() {
     if (this.session) { this.session.dispose(); this.session = null; }
-    this.phase = 'lobby';
+    if (this.tour) { if (this.phase === 'game') this.tour.advance(); this.phase = 'tour'; } else this.phase = 'lobby';
     this.broadcast();
+  }
+
+  /* ───────── لوحة «انضم لفريق»: قبل أي لعبة تحتاج فرق ───────── */
+  _snapshot() { return { n: this.teamCount, of: new Map([...this.players.values()].map((p) => [p.id, p.teamId])) }; }
+  _restore(s) { this.setTeamCount(s.n); for (const p of this.players.values()) { const t = s.of.get(p.id); p.teamId = this.teams.some((x) => x.id === t) ? t : this._smallestTeam(); } }
+  openPick(gameId) {
+    const mod = registry.get(gameId);
+    if (!mod) throw new Error('ما لقينا هذي اللعبة');
+    if (this.phase === 'game') throw new Error('فيه لعبة شغالة الحين');
+    const online = [...this.players.values()].filter((p) => p.online).length;
+    if (online < mod.rules.minPlayers) throw new Error(`لازم ${mod.rules.minPlayers} لاعبين متصلين على الأقل`);
+    const back = this._snapshot();
+    if (this.teamCount < 2) this.setTeamCount(2);
+    for (const p of this.players.values()) p.teamId = null;
+    this.pick = { gameId, free: false, back };
+    this.phase = 'pick';
+    this.cue('start', { to: 'all' });
+  }
+  /** اللاعب ينضم لفريق. بعد ما ينضم ما يغير مكانه إلا إذا الهوست سمح */
+  joinTeam(p, teamId) {
+    if (!this.pick || !this.teams.some((t) => t.id === teamId) || p.teamId === teamId) return;
+    if (p.teamId && !this.pick.free) { this.toast(p.id, 'الهوست مقفل تغيير الفرق', 'warn'); return; }
+    p.teamId = teamId;
+  }
+  fillTeams() { for (const p of shuffle([...this.players.values()].filter((x) => !x.teamId))) p.teamId = this._smallestTeam(); }
+  startPicked() {
+    if (!this.pick) return;
+    const left = [...this.players.values()].filter((p) => p.online && !p.teamId).length;
+    if (left) throw new Error(`باقي ${left} ما اختاروا فريق. انتظرهم أو وزعهم عشوائي`);
+    this.fillTeams();                                                    // المنقطعين فقط
+    this.startGame(this.pick.gameId);
+  }
+  cancelPick() {
+    if (!this.pick) return;
+    this._restore(this.pick.back);
+    this.pick = null;
+    this.phase = this.tour ? 'tour' : 'lobby';
+  }
+
+  /* ───────── جولة الألعاب ───────── */
+  startTour(ids) {
+    if (this.phase !== 'lobby') throw new Error('فيه لعبة شغالة الحين');
+    const online = [...this.players.values()].filter((p) => p.online).length;
+    const games = valid(ids).filter((id) => registry.get(id).rules.minPlayers <= online);
+    if (games.length < 2) throw new Error('اختار لعبتين أو أكثر للجولة');
+    this.tour = new Tour(this, games);
+    this.tourBack = this._snapshot();
+    this.phase = 'tour';
+    this._tourShow('opener', this.platform.tour.openerSeconds, () => this._tourSpin());
+  }
+  /** عرض له مدة، وبعده الخطوة الجاية. مدة 0 = على طول */
+  _tourShow(stage, secs, then) {
+    clearTimeout(this._tourT);
+    if (!secs) return then();
+    this.tour.show(stage, secs);
+    this._tourThen = then;
+    this._tourT = setTimeout(() => this._tourStep(), secs * 1000);
+    this._tourT.unref();
+  }
+  /** خلص العرض (أو تخطاه الهوست) */
+  _tourStep() {
+    clearTimeout(this._tourT);
+    const then = this._tourThen;
+    this._tourThen = null;
+    if (!then || !this.tour || this.phase !== 'tour') return;
+    try { then(); } catch (e) { this.tour.stage = 'standing'; this.alert(e.message, 'warn', 'hosts'); }   // مثلا لاعبين طلعوا وقت العرض
+    this.broadcast();
+  }
+  _tourSpin() { this._tourShow('spin', this.platform.tour.spinSeconds, () => this._tourLaunch()); }
+  _tourLaunch() {
+    const id = this.tour.current();
+    this.tour.stage = 'standing';                                        // لو رجع الهوست من لوحة الفرق يلقى ترتيب الجولة
+    if (registry.get(id).needsTeams) return this.openPick(id);
+    this.setTeamCount(1);                                                // باقي الألعاب كل واحد لحاله
+    this.startGame(id);
+  }
+  /** الهوست: ابدا اللعبة الجاية، أو تخط العرض الشغال */
+  nextInTour() {
+    if (!this.tour || this.phase !== 'tour') return;
+    if (this.tour.stage === 'opener' || this.tour.stage === 'spin') return this._tourStep();
+    if (this.tour.stage !== 'standing') return;
+    const need = registry.get(this.tour.current()).rules.minPlayers;
+    if ([...this.players.values()].filter((p) => p.online).length < need) throw new Error(`لازم ${need} لاعبين متصلين على الأقل`);
+    this._tourSpin();
+  }
+  skipInTour() { if (this.tour && this.tour.stage === 'standing' && this.phase === 'tour') this.tour.advance(); }
+  /** ينهي الجولة بدري ويطلع النتيجة، أو يرجع على طول لو ما خلصت ولا لعبة */
+  endTour() {
+    if (!this.tour) return;
+    if (this.session) { this.session.dispose(); this.session = null; }
+    this.pick = null; clearTimeout(this._tourT); this._tourThen = null;
+    if (!this.tour.results.length) return this.closeTour();
+    this.phase = 'tour';
+    this.tour.finish();
+  }
+  closeTour() {
+    if (!this.tour) return;
+    this.tour = null;
+    this.phase = 'lobby';
+    this._restore(this.tourBack);
   }
 
   /* ───────── اللوحة الحية: ألقاب داخل الفريق ───────── */
@@ -231,12 +342,13 @@ class Room {
   }
   publicState() {
     const players = [...this.players.values()].map((p) => ({
-      id: p.id, name: p.name, avatar: p.avatar, teamId: p.teamId, online: p.online, canRename: this.canRename(p), renameOverride: p.canRename,
+      id: p.id, name: p.name, avatar: p.avatar, teamId: p.teamId, online: p.online, canRename: this.canRename(p), renameOverride: p.canRename, career: career.earned(p.career),
     }));
     return {
       code: this.code, phase: this.phase, teams: this.teams, teamCount: this.teamCount,
       allowRename: this.allowRename, players, board: this.board(), badges: this.badgeCounts(),
       achievements: this.achievementCounts(), pendingJoins: this.requests.size,
+      pick: this.pick ? { gameId: this.pick.gameId, free: this.pick.free } : null, tour: this.tour ? this.tour.publicState() : null,
     };
   }
   broadcast() {
@@ -292,6 +404,7 @@ class Room {
         if (this.session) this.session.onPresence(); else this.broadcast();
       }
     });
+    this.sendCareer(p);
     this.cue('join', { to: 'tv' });
     if (this.session) this.session.enqueue(p.id);
     if (this.session) this.session.onPresence(); else this.broadcast();
@@ -313,10 +426,17 @@ class Room {
   /* ───────── رسائل الهوست ───────── */
   handleHost(msg) {
     switch (msg.t) {
-      case 'h:setTeamCount': if (this.phase === 'lobby') this.setTeamCount(msg.n); break;
+      case 'h:setTeamCount':
+        if (this.phase === 'lobby') this.setTeamCount(msg.n);
+        else if (this.pick) {                                            // وقت الاختيار: اللي انحذف فريقه يختار من جديد
+          const had = new Map([...this.players.values()].map((p) => [p, p.teamId]));
+          this.setTeamCount(Math.max(2, Number(msg.n) || 2));
+          for (const [p, t] of had) p.teamId = this.teams.some((x) => x.id === t) ? t : null;
+        }
+        break;
       case 'h:assign': {
         const p = this.players.get(msg.playerId);
-        if (this.phase === 'lobby' && p && this.teams.some((t) => t.id === msg.teamId)) p.teamId = msg.teamId;
+        if ((this.phase === 'lobby' || this.pick) && p && this.teams.some((t) => t.id === msg.teamId)) p.teamId = msg.teamId;
         break;
       }
       case 'h:renameTeam': this.renameTeam(msg.teamId, msg.name); break;
@@ -329,7 +449,17 @@ class Room {
         break;
       }
       case 'h:kick': this.removePlayer(msg.playerId); break;
-      case 'h:startGame': this.startGame(String(msg.gameId)); return;
+      case 'h:startGame': if (this.phase === 'lobby') this.startGame(String(msg.gameId)); else throw new Error('فيه لعبة شغالة الحين'); return;
+      case 'h:pickTeams': if (this.phase === 'lobby') this.openPick(String(msg.gameId)); break;
+      case 'h:pickFree': if (this.pick) this.pick.free = !!msg.value; break;
+      case 'h:pickFill': if (this.pick) this.fillTeams(); break;
+      case 'h:pickStart': this.startPicked(); break;
+      case 'h:pickCancel': this.cancelPick(); break;
+      case 'h:startTour': this.startTour(msg.games); break;
+      case 'h:tourNext': this.nextInTour(); break;
+      case 'h:tourSkip': this.skipInTour(); break;
+      case 'h:tourEnd': this.endTour(); break;
+      case 'h:tourClose': if (this.tour && this.tour.stage === 'done') this.closeTour(); break;
       case 'h:skipIntro': if (this.session) this.session.skipIntro(); return;
       case 'h:next': if (this.session) this.session.next(); return;
       case 'h:gameAct': if (this.session) this.session.onHostAction(msg.type, msg.data); return;
@@ -355,6 +485,7 @@ class Room {
       case 'p:avatar':
         p.avatar = this._autoAvatar(p.avatar);                          // دايم تلقائي: اللاعب يطلب شكل جديد فقط
         break;
+      case 'p:team': this.joinTeam(p, String(msg.teamId)); break;
       case 'p:ready': if (this.session) this.session.markReady(p.id); break;
       case 'p:act':
         if (this.session) this.session.onAction(p.id, msg.type, msg.data);

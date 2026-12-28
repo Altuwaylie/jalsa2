@@ -8,6 +8,7 @@
  */
 const { Ledger, computeTitles } = require('./ledger');
 const { evaluate } = require('./achievements');
+const career = require('./career');
 const { shuffle, plain } = require('./util');
 
 const REQUIRED_INSTANCE = ['startRound', 'onAction', 'view', 'forceEnd'];
@@ -31,6 +32,7 @@ class GameSession {
     this.ready = new Set();         // ضغطوا «فهمت» في شاشة الشرح
     this.guide = false;
     this.earned = new Set();        // إنجازات طلعت في هذي اللعبة (بدون تكرار)
+    this.specials = new Map();      // id الإنجاز → لاعبينه، لعرضها في شاشة النهاية
     this.round = 0;
     this.totalRounds = mod.rules.rounds;
     this.stage = 'intro';
@@ -189,10 +191,12 @@ class GameSession {
       const key = pid + ':' + id;
       if (this.earned.has(key)) continue;
       this.earned.add(key);
+      this.specials.set(id, [...(this.specials.get(id) || []), pid]);
       (out[pid] = out[pid] || []).push(`${this.mod.id}:${id}`);
       this.room.addAchievement(pid, `${this.mod.id}:${id}`);
       (byId[id] = byId[id] || []).push(this.room.players.get(pid).name);
     }
+    if (when === 'game') return out;                                        // آخر اللعبة تطلع كبيرة في شاشة النهاية بدل التنبيه
     for (const [id, names] of Object.entries(byId)) {                     // تنبيه واحد لكل إنجاز حتى لو أخذه أكثر من لاعب
       const d = defs.find((x) => x.id === id);
       this.room.alert(`«${d.label}» ${names.length > 3 ? `أخذها ${names.length} لاعبين` : `راحت لـ ${names.join(' و')}`}: ${d.desc}`, d.tone === 'oops' ? 'oops' : 'award');
@@ -261,9 +265,46 @@ class GameSession {
         for (const pid of playerIds) this.room.addBadge(pid, this.mod.id, titleId);
       }
     }
-    this.final = { titles, teamPoints, playerPoints, winners, achievements: this._achieve('game', this.gameLedger) };
+    const achievements = this._achieve('game', this.gameLedger);
+    // ترتيب العرض: الطقطقة أول، وبعدها القوية
+    const tone = (id) => (this.rules.achievements.find((a) => a.id === id).tone === 'pro' ? 1 : 0);
+    const here = (id) => this.room.players.has(id);
+    const specials = [...this.specials].map(([id, pids]) => ({ id, key: `${this.mod.id}:${id}`, pids: pids.filter(here) })).filter((x) => x.pids.length)
+      .sort((a, b) => tone(a.id) - tone(b.id)).map(({ key, pids }) => ({ key, pids }));
+    this.final = { at: Date.now(), titles, teamPoints, playerPoints, winners, achievements, specials, career: this._career(playerPoints, winners, specials) };
+    if (this.room.tour) this.room.tour.collect(this.mod.id, playerPoints, this.sides(playerPoints));
     this.room.cue('fanfare', { to: 'all' });
     this.room.broadcast();
+  }
+
+  /** ألعاب الفرق: قيمة وحدة لكل الفريق، عشان كل أعضائه يطلعون بنفس المركز. null = اللعبة فردية */
+  sides(points) {
+    const pids = Object.keys(points);
+    if (this.mod.needsTeams) {
+      const sum = {};
+      for (const id of pids) { const t = this.room.players.get(id).teamId; sum[t] = (sum[t] || 0) + points[id]; }
+      return Object.fromEntries(pids.map((id) => [id, sum[this.room.players.get(id).teamId]]));
+    }
+    if (typeof this.mod.sideWinners !== 'function') return null;
+    const win = new Set(this.mod.sideWinners({ pids, stat: (id, k) => this.gameLedger.get(id, k).sum }));
+    return Object.fromEntries(pids.map((id) => [id, win.has(id) ? 1 : 0]));
+  }
+
+  /** يزيد السجل الثابت لكل لاعب كمل اللعبة، ويرجع الألقاب الثابتة الجديدة [{ id, pids }] */
+  _career(points, winners, specials) {
+    const pids = Object.keys(points).filter((id) => this.room.players.has(id));
+    if (pids.length < career.minPlayers()) return [];
+    const top = Math.max(...Object.values(points)), out = {}, sides = !this.mod.needsTeams && this.sides(points);
+    if (top <= 0) return [];                                               // محد لعب فعليا (الهوست تخطى الجولات)
+    for (const pid of pids) {
+      const p = this.room.players.get(pid);
+      const won = this.mod.needsTeams ? winners.length === 1 && winners[0] === p.teamId : sides ? sides[pid] > 0 : top > 0 && points[pid] === top;
+      const n = (t) => specials.filter((x) => x.pids.includes(pid) && this.rules.achievements.find((a) => `${this.mod.id}:${a.id}` === x.key).tone === t).length;
+      const fresh = career.record(p.career, { gameId: this.mod.id, won, pro: n('pro'), oops: n('oops'), stat: (k) => this.gameLedger.get(pid, k).sum });
+      for (const id of fresh) (out[id] = out[id] || []).push(pid);
+      this.room.sendCareer(p);
+    }
+    return Object.entries(out).map(([id, list]) => ({ id, pids: list }));
   }
 
   /* ───────── الإدخال والعرض ───────── */

@@ -26,11 +26,12 @@
   let qrSig = '';
   /** باركود دايم على جنب وقت اللعب: اللي يوصل متأخر يمسحه والهوست يقبله بدون ما توقف اللعبة */
   function renderRail(state) {
-    root.classList.toggle('has-rail', !!state.game);
-    const sig = [!!state.game, state.room.code, J.origin, state.room.pendingJoins].join('|');
+    const busy = !!(state.game || state.room.pick || state.room.tour);
+    root.classList.toggle('has-rail', busy);
+    const sig = [busy, state.room.code, J.origin, state.room.pendingJoins].join('|');
     if (sig === qrSig) return;
     qrSig = sig; rail.textContent = '';
-    if (!state.game) return;
+    if (!busy) return;
     rail.append(h('b', null, 'توك واصل؟'), J.qr(J.qrUrl(state.room.code)), h('span', null, 'امسح وادخل معنا'), h('b', { class: 'room-code' }, state.room.code),
       state.room.pendingJoins ? h('span', { class: 'rail-wait' }, J.icon('door'), `${state.room.pendingJoins} ينتظر القبول`) : '');
   }
@@ -47,7 +48,7 @@
     head.append(
       h('span', { class: 'logo' }, J.icon('jalsa'), h('span', { class: 'logo-text' }, 'جلسة')),
       h('div', { class: 'grow' }),
-      g ? h('div', { class: 'tv-now' }, J.icon(g.icon), h('b', null, g.name), h('span', null, g.stage !== 'final' ? `الجولة ${g.round} من ${g.totalRounds}` : 'النتيجة النهائية')) : '',
+      g ? h('div', { class: 'tv-now' }, J.icon(g.icon), h('b', null, g.name), state.room.tour ? h('span', { class: 'tour-tag' }, `اللعبة ${state.room.tour.i + 1} من ${state.room.tour.games.length}`) : null, h('span', null, g.stage !== 'final' ? `الجولة ${g.round} من ${g.totalRounds}` : 'النتيجة النهائية')) : '',
       h('button', { class: 'icon-btn', title: 'الصوت', 'aria-label': 'شغل أو اكتم الصوت', onclick: (e) => { const m = J.sfx.toggle(); e.currentTarget.replaceChildren(J.icon(m ? 'volume-off' : 'volume')); } }, J.icon(J.sfx.muted ? 'volume-off' : 'volume')));
   }
 
@@ -121,7 +122,10 @@
   });
   function paint(state) {
     renderHead(state); renderRail(state); coach.sync(state);
-    if (!state.game) renderLobby(state); else renderGame(state);
+    const r = state.room, full = (el) => main.append(h('div', { class: 'tv-stage', style: 'width:100%;justify-content:flex-start;overflow:auto' }, el));
+    if (!state.game && r.pick) J.mountKeyed(main, 'pick:' + JSON.stringify([r.players.map((p) => [p.id, p.name, p.teamId, p.avatar]), r.teams, r.pick]), () => full(J.ui.pickBoard(r)), {});
+    else if (!state.game && r.tour) J.mountKeyed(main, J.ui.tourKey(r), () => full(J.ui.tour(r.tour)), {});
+    else if (!state.game) renderLobby(state); else renderGame(state);
     fit();
     clearTimeout(fitT); fitT = setTimeout(fit, 700);      // مرة ثانية بعد ما تخلص الحركات
   }
@@ -132,7 +136,7 @@
       let z = 1;
       el.style.zoom = '';
       const box = el.classList.contains('guide--tv') || el.classList.contains('join-panel') ? main : el;
-      const over = () => (box === main ? el.getBoundingClientRect().height > main.clientHeight + 2 || main.scrollHeight > main.clientHeight + 26 : el.scrollHeight > el.clientHeight + 26);
+      const over = () => (box === main ? el.getBoundingClientRect().height > main.clientHeight + 2 || main.scrollHeight > main.clientHeight + 26 : el.scrollHeight > el.clientHeight + (el.querySelector('.rank') ? 2 : 26));
       while (over() && z > 0.45) { z -= 0.05; el.style.zoom = z; }
     });
   }

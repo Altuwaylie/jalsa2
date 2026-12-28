@@ -11,6 +11,8 @@ const theme = require('../config/theme.config');
 const registry = require('./registry');
 const { attach } = require('./ws-lite');
 const { Room } = require('./room');
+const career = require('./career');
+const tour = require('./tour');
 const { uid } = require('./util');
 
 const ROOT = path.join(__dirname, '..');
@@ -63,6 +65,18 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ origin: ip ? `http://${ip.address}:${server.address().port}` : null })); return;
   }
+  /* نسخة ثانية من سجل الألقاب الثابتة في كوكي يحطها الخادم: Safari يمسح تخزين الصفحة بعد أسبوع بدون زيارة، والكوكي هذي تبقى */
+  if (url === '/api/keep') {
+    if (req.method !== 'POST') { res.writeHead(405); res.end(); return; }
+    let body = '';
+    req.on('data', (d) => { body += d; if (body.length > 3500) req.destroy(); });
+    req.on('end', () => {
+      if (!/^[A-Za-z0-9_-]{2,3500}$/.test(body)) { res.writeHead(400); res.end(); return; }
+      const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+      res.writeHead(204, { 'Set-Cookie': `jalsa.c=${body}; Path=/; Max-Age=34560000; SameSite=Lax${secure}`, 'Cache-Control': 'no-store' }); res.end();
+    });
+    return;
+  }
   if (url === '/api/games') {
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-cache' });
     res.end(JSON.stringify(registry.list())); return;
@@ -96,7 +110,7 @@ function publicCfg() {
   const titles = {};
   for (const [id, t] of Object.entries(platform.titles.dictionary)) titles[id] = { label: t.label, icon: t.icon, color: t.color, desc: t.desc };
   return {
-    brand: theme.brand, titles, achievements: registry.achievements(), display: platform.display,
+    brand: theme.brand, titles, achievements: { ...registry.achievements(), ...tour.publicTitles() }, career: career.publicDefs(), careerMin: career.minPlayers(), display: platform.display,
     games: registry.list(),
     limits: { name: [platform.players.minNameLength, platform.players.maxNameLength], teams: [platform.teams.min, platform.teams.max], teamName: platform.teams.maxNameLength },
   };
@@ -105,7 +119,7 @@ const out = (conn, o) => conn.send(JSON.stringify(o));
 const fail = (conn, msg) => out(conn, { t: 'error', msg });
 const welcomePlayer = (conn, room, p) => out(conn, { t: 'welcome', role: 'player', code: room.code, playerId: p.id, token: p.token, cfg: publicCfg() });
 function askHost(conn, room, msg) {
-  try { room.requestJoin(conn, msg.name, msg.teamId); } catch (e) { return fail(conn, e.message); }
+  try { room.requestJoin(conn, msg.name, msg.teamId, msg.career); } catch (e) { return fail(conn, e.message); }
   out(conn, { t: 'join:pending', code: room.code, playing: !!room.session });
 }
 
@@ -164,6 +178,7 @@ function route(conn, msg) {
         if (msg.t === 'player:request' || room.phase === 'game') return askHost(conn, room, msg);   // واللعبة شغالة: أي لاعب جديد يحتاج قبول
         try { p = room.addPlayer(msg.name, msg.teamId); } catch (e) { return fail(conn, e.message); }
       }
+      room.mergeCareer(p, msg.career);
       room.attachPlayer(p, conn);
       welcomePlayer(conn, room, p);
       room.broadcast();

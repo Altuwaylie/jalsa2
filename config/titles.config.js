@@ -1095,6 +1095,132 @@ module.exports = {
         },
       ],
     },
+
+    /* ──────────────── عجلة الحروف ──────────────── */
+    ajla: {
+      /* الأرقام اللي تحسبها اللعبة، تستخدمها في stat لو بتضيف لقب:
+       *   words        كلمات صحيحة
+       *   hard         كلمات بحروف صعبة (اللي عليها نقطة حمراء)
+       *   time         وقت الكلمة الصحيحة بالثواني
+       *   wrong        كلمات غلط
+       *   answers      كل محاولاته
+       *   won          مرات كان آخر واحد يبقى
+       *   survived     مرات صمد لين خلصت الحروف
+       *   timeout      مرات خلص وقته
+       *   firstOut     مرات كان أول واحد يطلع
+       *   objected     اعتراضات انحسمت
+       *   objOk        اعتراضات صح
+       *   objBad       اعتراضات غلط
+       *   caught       كلمات له طلعت غلط بعد اعتراض
+       *   defOk        كلمات انرفضت وأثبت إنها صحيحة
+       *   defBad       كلمات انرفضت وأصر عليها وطلعت غلط
+       *   points       نقاطه */
+      // الألقاب العامة في عجلة الحروف (id من القسم 1)
+      general: {
+        round: [   // بعد كل جولة
+          { id: 'theeb', criterion: { stat: 'points', mode: 'max', excludeZero: true } },   // أكثر واحد نقاط بفريقه
+          { id: 'daya3', criterion: { stat: 'points', mode: 'min' } },   // أقل واحد نقاط بفريقه
+        ],
+        game: [   // آخر اللعبة
+          { id: 'theeb', criterion: { stat: 'points', mode: 'max', excludeZero: true } },   // أكثر واحد نقاط بفريقه
+          { id: 'fashqa', criterion: { stat: 'time', mode: 'minAvg', minCount: 3 } },   // أسرع واحد يجيب الكلمة
+          { id: 'mhazzim', criterion: { stat: 'wrong', mode: 'zero', requires: { stat: 'answers', minSum: 5 } } },   // ما غلط أبد، وجاوب 5 مرات أو أكثر
+        ],
+      },
+      // الألقاب الخاصة بـ عجلة الحروف
+      special: [
+        // آخر اللعبة: مرات كان آخر واحد يبقى 3 أو أكثر (لازم 3 لاعبين أو أكثر)
+        {
+          id: 'last',
+          label: 'آخر العنقود',
+          desc: 'صار آخر واحد يبقى في 3 جولات أو أكثر',
+          icon: 'crown', tone: 'pro', when: 'game', minPlayers: 3,
+          need: [{ stat: 'won', gte: 3 }],
+        },
+        // آخر اللعبة: كلمات صحيحة 15 أو أكثر
+        {
+          id: 'dict',
+          label: 'قاموس على رجلين',
+          desc: 'جاب 15 كلمة صحيحة أو أكثر في لعبة وحدة',
+          icon: 'book', tone: 'pro', when: 'game',
+          need: [{ stat: 'words', gte: 15 }],
+        },
+        // آخر اللعبة: حروف صعبة لعبها 4 أو أكثر
+        {
+          id: 'hard',
+          label: 'يحب الصعب',
+          desc: 'لعب 4 حروف صعبة أو أكثر',
+          icon: 'mountain', tone: 'pro', when: 'game',
+          need: [{ stat: 'hard', gte: 4 }],
+        },
+        // في أي جولة: وقت الكلمة الصحيحة بالثواني 3 أو أقل
+        {
+          id: 'quick',
+          label: 'يده على الكيبورد',
+          desc: 'اختار الحرف وكتب الكلمة في 3 ثواني أو أقل',
+          icon: 'bolt', tone: 'pro', when: 'round',
+          need: [{ stat: 'time', agg: 'min', lte: 3 }],
+        },
+        // آخر اللعبة: اعتراضات صح 2 أو أكثر
+        {
+          id: 'hawk',
+          label: 'عينه على الغلط',
+          desc: 'اعترض صح مرتين أو أكثر',
+          icon: 'eye', tone: 'pro', when: 'game',
+          need: [{ stat: 'objOk', gte: 2 }],
+        },
+        // آخر اللعبة: كلمات أثبتها بعد الرفض 1 أو أكثر
+        {
+          id: 'lawyer',
+          label: 'محامي نفسه',
+          desc: 'أثبت إن كلمته صحيحة بعد ما انرفضت',
+          icon: 'shield', tone: 'pro', when: 'game',
+          need: [{ stat: 'defOk', gte: 1 }],
+        },
+        // في أي جولة: اعتراضات غلط 1 أو أكثر
+        {
+          id: 'ownfoot',
+          label: 'حفر حفرة',
+          desc: 'اعترض على كلمة صحيحة وطلع هو',
+          icon: 'bomb', tone: 'oops', when: 'round',
+          need: [{ stat: 'objBad', gte: 1 }],
+        },
+        // آخر اللعبة: كلمات غلط 8 أو أكثر
+        {
+          id: 'author',
+          label: 'يألف كلمات',
+          desc: 'كتب 8 كلمات غلط أو أكثر',
+          icon: 'quill', tone: 'oops', when: 'game',
+          need: [{ stat: 'wrong', gte: 8 }],
+        },
+        // في أي جولة: كلمات طلعت غلط بعد الاعتراض 1 أو أكثر
+        {
+          id: 'caught',
+          label: 'انمسك متلبس',
+          desc: 'كلمته مشت على الموقع وكشفها واحد من الشلة',
+          icon: 'search', tone: 'oops', when: 'round',
+          need: [{ stat: 'caught', gte: 1 }],
+        },
+        // آخر اللعبة: مرات كان أول واحد يطلع 3 أو أكثر (لازم 4 لاعبين أو أكثر)
+        {
+          id: 'firstout',
+          label: 'أول ضحية',
+          desc: 'أول واحد يطلع في 3 جولات أو أكثر',
+          icon: 'ghost', tone: 'oops', when: 'game', minPlayers: 4,
+          need: [{ stat: 'firstOut', gte: 3 }],
+        },
+      ],
+      // اللقب الثابت (يتجمع من كل الجلسات)
+      career: [
+        {
+          id: 'captain',
+          label: 'قبطان الحروف',
+          desc: 'جاب 400 كلمة صحيحة في عجلة الحروف',
+          icon: 'compass', tier: 'gold',
+          need: [{ stat: 'words', gte: 400 }],
+        },
+      ],
+    },
   },
 
   /* ════════════ القسم 4: ألقاب جولة الألعاب ════════════

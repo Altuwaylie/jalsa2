@@ -93,7 +93,7 @@
       disc.textContent = '';
       const d = vv.discussion;
       if (!d) return;
-      if (d.done) disc.append(bigMsg('خلص وقت النقاش', 'ننتظر الهوست يبدا الجولة الجاية', 'wait', 'hourglass'));
+      if (d.done) disc.append(bigMsg('خلص وقت النقاش', 'استعدوا للجولة الجاية', 'wait', 'hourglass'));
       else disc.append(J.ui.timer({ endsAt: d.endsAt, total: d.total }, tv));
     };
     box.updateDisc(v);

@@ -231,6 +231,8 @@ body.tv .alert{width:min(1400px,90vw);font-size:clamp(24px,2.5vw,48px);padding:c
 .coach small{display:block;font-size:var(--fs-sm);font-weight:600;margin-top:2px}
 .coach-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:var(--r-md);background:var(--c-text);color:var(--face);flex:none}
 .coach-ic .ic{width:26px;height:26px}
+.coach-next{flex:none;min-width:1.7em;text-align:center;font-weight:700;font-size:clamp(28px,7vw,36px);line-height:1;font-variant-numeric:tabular-nums}
+.tv-root>.coach .coach-next{font-size:clamp(34px,3.6vw,72px)}
 .coach--mine{--face:var(--c-primary);--rim:var(--c-primary-edge);color:var(--c-text-inverse)}
 .coach--mine .coach-ic{background:var(--c-gold);color:var(--c-text)}
 .coach--in{animation:pop .45s var(--m-spring) both}
@@ -767,3 +769,4 @@ body[data-device=phone] .act-bar .btn .ic{width:22px;height:22px;flex:none}
 body[data-device=phone] .seg button{padding:0 9px;font-size:14px}
 body[data-device=phone] .host-room .qr{max-width:260px;margin:auto}
 @media (max-height:480px){body[data-device=phone] .host-nav button{flex-direction:row;justify-content:center;gap:8px}body[data-device=phone] .act-bar{bottom:48px}}
+@media (max-width:360px){.host-bar>.muted{display:none}}

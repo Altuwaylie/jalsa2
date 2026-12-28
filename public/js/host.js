@@ -190,6 +190,7 @@
     if (g.stage === 'intro') btns.append(btn('btn--primary btn--lg grow', 'play', g.guide ? `الكل فهم؟ نبدا (${g.ready.length}/${g.activeCount})` : 'ابدا الجولة', { onclick: () => send({ t: 'h:skipIntro' }) }));
     if (g.stage === 'play') btns.append(btn('btn--lg grow', 'skip', (g.view && g.view.skipLabel) || (phone() ? 'كمل للي بعدها' : 'كمل للمرحلة اللي بعدها'), { disabled: !!(g.view && g.view.noSkip), onclick: () => send({ t: 'h:forceEnd' }) }));
     if (g.stage === 'reveal') btns.append(btn('btn--primary btn--lg grow', g.isLast ? 'trophy' : 'play', g.isLast ? 'اعرض النتيجة النهائية' : 'الجولة الجاية', { onclick: () => send({ t: 'h:next' }) }));
+    if (g.stage === 'reveal' && g.auto) btns.append(btn('btn--lg', g.auto.held ? 'hourglass' : 'pause', g.auto.held ? 'شغل العداد' : 'وقف العداد', { onclick: () => send({ t: 'h:hold', on: !g.auto.held }) }));
     btns.append(btn(g.stage === 'final' ? 'btn--primary btn--lg grow' : 'btn--ghost btn--quit', 'exit', g.stage === 'final' ? (t ? (lastGame ? 'نتيجة الجولة النهائية' : 'ترتيب الجولة') : 'ارجع واختار لعبة ثانية') : 'أنه اللعبة', { onclick: async () => { if (g.stage === 'final' || await J.dialog({ title: 'تنهي اللعبة؟', text: t ? 'ما بتنحسب هذي اللعبة في الجولة، وتكملون الباقي.' : 'بترجعون لصفحة الألعاب، ونقاط الجلسة تبقى محفوظة.', ok: 'أنه اللعبة', danger: true })) send({ t: 'h:endGame' }); } }));
     card.append(btns);
     return card;
@@ -229,7 +230,7 @@
     } else put('gamePanel', null, null);
     live(st);
     put('guide', g && [g.id, g.deadline], g && g.guide ? () => J.ui.guide(g) : g && g.notice ? () => J.ui.notice(g) : null);
-    put('main', g && [g.id, g.stage, g.round, g.totalRounds, g.activeCount, g.ready, g.view && [g.view.progress, g.view.skipLabel, g.view.noSkip], r.players, r.tour && r.tour.i, phone()], g ? () => gameMain(st) : null);
+    put('main', g && [g.id, g.stage, g.round, g.totalRounds, g.auto && g.auto.held, g.activeCount, g.ready, g.view && [g.view.progress, g.view.skipLabel, g.view.noSkip], r.players, r.tour && r.tour.i, phone()], g ? () => gameMain(st) : null);
     put('result', g && [g.stage, g.round, r.players, r.teams, r.achievements], g && g.stage === 'reveal' ? () => h('div', { class: 'card' }, J.ui.roundResult(g.roundResult, null, g.id)) : g && g.stage === 'final' ? () => h('div', { class: 'card' }, J.ui.final(g.final, g)) : null);
     put('tour', [J.ui.tourKey && r.tour && J.ui.tourKey(r), r.tour && r.tour.stage], !g && r.tour && !r.pick ? () => tourPanel(r.tour) : null);
     put('players', [!!g, r.players, r.teams, r.teamCount, r.allowRename, r.pick, !!r.tour], () => players(st));

@@ -72,8 +72,12 @@ module.exports = {
     roundIntroSeconds: 3,       // شاشة «الجولة X من Y» قبل البدء
     guideFactor: 10,            // مدة شاشة الشرح أول كل لعبة = roundIntroSeconds × هذا الرقم (30 ثانية). تنتهي قبل لو الكل ضغط «فهمت» أو الهوست بدا
     noticeFactor: 3,            // مدة إعلان اللعبة قبل الجولة (مثل عقوبة جرهم) = roundIntroSeconds × هذا الرقم (9 ثواني). الهوست يقدر يتجاوزه
-    autoAdvanceReveal: false,   // true = الانتقال تلقائيا بعد الكشف دون انتظار الهوست
-    autoAdvanceSeconds: 14,     // مدة العرض قبل الانتقال التلقائي (إن فعل)
+    /* بعد نتيجة كل جولة يطلع عداد وتبدا الجولة اللي بعدها لحالها. الهوست يقدر يبداها بدري أو يوقف العداد */
+    autoAdvanceReveal: true,    // false = ننتظر الهوست يضغط كل مرة
+    autoAdvanceSeconds: 15,     // مدة عرض النتيجة بالثواني
+    autoAdvanceByGame: { qablak: 10, ihbidha: 10, kammilha: 20, itrahh: 20 },      // ألعاب لها مدة غير. جرهم تنتظر نقاشها يخلص لحالها
+    autoAdvanceTitleSeconds: 3, // زيادة لكل لقب خاص يطلع في الجولة (بالكثير 3 ألقاب) عشان يلحقون يقرونه
+    autoAdvanceAfterTalk: 6,    // بعد ما يخلص وقت النقاش
   },
 
   /* ───────── جولة الألعاب ───────── */

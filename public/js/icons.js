@@ -13,6 +13,7 @@
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
     hourglass: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
     users: '<circle cx="9" cy="8" r="3.3"/><path d="M3 20c0-3.4 2.7-6 6-6s6 2.6 6 6"/><circle cx="17.2" cy="9" r="2.5"/><path d="M16.2 14.2c2.8.3 4.8 2.5 4.8 5.8"/>',
+    pause: '<path d="M8 5v14M16 5v14" stroke-width="3.4"/>',
     play: '<path d="M8 5.5l11 6.5-11 6.5z" fill="currentColor"/>',
     skip: '<path d="M5 5.5l9 6.5-9 6.5z" fill="currentColor"/><path d="M18 5v14"/>',
     exit: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>',

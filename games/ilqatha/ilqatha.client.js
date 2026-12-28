@@ -16,18 +16,18 @@
     if (!v.wrongGuesses || !v.wrongGuesses.length) return null;
     return h('div', { class: 'row-sm', style: 'justify-content:center;flex-wrap:wrap' }, h('span', { class: 'muted' }, 'تخمينات غلط:'), ...v.wrongGuesses.map((g) => h('span', { class: 'badge badge--wait' }, J.icon('x'), g.text)));
   }
-  function oneWordInput(placeholder, label, onSend) {
+  function oneWordInput(placeholder, label, onSend, loose) {
     const inp = h('input', { class: 'input', maxlength: 18, placeholder, autocomplete: 'off', 'aria-label': label });
     const err = h('div', { class: 'badge badge--wait badge--auto hidden' });
     const btn = h('button', { class: 'btn btn--primary btn--lg btn--block' }, J.icon('send'), label);
     const go = () => {
       const t = inp.value.trim();
       if (!t) return inp.focus();
-      if (/\s/.test(t)) { err.textContent = 'كلمة وحدة بس'; err.classList.remove('hidden'); return; }
+      if (!loose && /\s/.test(t)) { err.textContent = 'كلمة وحدة بس'; err.classList.remove('hidden'); return; }
       err.classList.add('hidden'); onSend(t); inp.value = '';
     };
     btn.onclick = go; inp.addEventListener('keydown', (e) => e.key === 'Enter' && go());
-    inp.addEventListener('input', () => err.classList.toggle('hidden', !/\s/.test(inp.value.trim())) || (/\s/.test(inp.value.trim()) && (err.textContent = 'كلمة وحدة بس')));
+    if (!loose) inp.addEventListener('input', () => err.classList.toggle('hidden', !/\s/.test(inp.value.trim())) || (/\s/.test(inp.value.trim()) && (err.textContent = 'كلمة وحدة بس')));
     return h('div', { class: 'stack-sm' }, inp, err, btn);
   }
 
@@ -52,7 +52,7 @@
       steps: [
         { icon: 'bulb', text: 'اللي يلمح معه 30 ثانية يكتب كلمة وحدة. الهوست يوافق عليها، ولو هو يلعب معكم الموقع يفحصها لحاله.' },
         { icon: 'target', text: 'الفريق معه 45 ثانية وتخمين واحد بس، فتفاهموا قبل ترسلون.' },
-        { icon: 'users', text: 'غلطتوا؟ الدور يروح للفريق الثاني وتبقى التلميحات قدامه.' },
+        { icon: 'users', text: 'غلطتوا؟ الدور يروح للفريق الثاني وتبقى التلميحات والتخمينات قدامه. والكلمة تستمر لين أحد يلقطها.' },
       ],
       win: 'من أول تلميح 3 نقاط، ومن الثاني 2، وبعدها نقطة. وكل جولة يبدا فريق غير، ويلمح لاعب غير.',
     },
@@ -88,7 +88,7 @@
         } else if (isGuesser) {
           if (v.phase === 'guess') {
             if (v.guessLockedBy) top.append(h('div', { class: 'badge badge--wait badge--auto' }, J.icon('lock'), v.guessLockedBy === me ? 'انرسل تخمينك' : `${J.player(v.guessLockedBy).name} خمن عن الفريق`));
-            else top.append(oneWordInput(v.kind === 'word' ? 'تخمينك بكلمة وحدة…' : 'تخمينك (رقم أو كلمة)…', 'خمن', (t) => ctx.act('guess', { text: t })));
+            else top.append(oneWordInput(v.kind === 'word' ? 'تخمينك بكلمة وحدة…' : 'تخمينك (رقم أو كلمة)…', 'خمن', (t) => ctx.act('guess', { text: t }), true));
           }
         }
         return (c) => {
@@ -114,7 +114,7 @@
         return (c) => {
           const vv = c.view;
           pbox.textContent = ''; pbox.append(promptBar(vv));
-          head.textContent = ''; head.append(teamBadge(vv.teamId), h('span', { class: 'badge badge--auto' }, `الدور ${vv.turn} من ${vv.maxTurns}`));
+          head.textContent = ''; head.append(teamBadge(vv.teamId), h('span', { class: 'badge badge--auto' }, `المحاولة ${vv.turn}`));
           clues.textContent = ''; clues.append(clueList(vv));
           timer.textContent = ''; timer.append(J.ui.timer(vv.timer, true));
           wrong.textContent = ''; const w = wrongList(vv); if (w) wrong.append(w);
@@ -131,6 +131,7 @@
         return (c) => {
           const vv = c.view;
           box.textContent = '';
+          if (vv.appeal) box.append(h('div', { class: 'note note--warn', style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap' }, h('span', { class: 'grow' }, `${J.player(vv.appeal.id).name} قال «${vv.appeal.text}» وانحسبت غلط`), h('button', { class: 'btn btn--gold', onclick: () => J.hostAct('count') }, J.icon('check'), 'لا، احسبها صح')));
           box.append(h('div', { class: 'row between' }, h('h3', null, J.icon('target'), 'قرارات الهوست'), teamBadge(vv.teamId)), promptBar(vv),
             h('div', { class: 'muted' }, secretLabel(vv) + ' (تطلع لك أنت بس):'), h('div', { class: 'secret-word' }, vv.word || '—'));
           if (vv.phase === 'review' && vv.pending) {
@@ -140,7 +141,7 @@
                 h('button', { class: 'btn btn--danger btn--lg grow', onclick: () => J.hostAct('reject') }, J.icon('x'), 'ما يمشي')),
               J.ui.timer(vv.timer, false));
           } else box.append(h('div', { class: 'badge badge--auto' }, J.icon('hourglass'), vv.phase === 'clue' ? 'ننتظر التلميح' : 'الفريق يخمن'), J.ui.timer(vv.timer, false));
-          box.append(clueList(vv));
+          box.append(clueList(vv)); const w = wrongList(vv); if (w) box.append(w);
         };
       }, ctx);
     },

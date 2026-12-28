@@ -122,15 +122,20 @@
     const mod = J.games[g.id];
     const c = g.view && mod && mod.coach ? mod.coach(g.view, role, meId) : null;
     if (c) return c;
-    if (g.stage === 'reveal') return { text: role === 'host' ? 'اضغط زر الجولة الجاية لما تخلصون سوالف' : 'هذي نتيجة الجولة، ننتظر الهوست يكمل', icon: 'trophy', mine: role === 'host' };
+    if (g.stage === 'reveal') {
+      const what = g.isLast ? 'النتيجة النهائية' : 'الجولة الجاية';
+      if (g.auto && !g.auto.held) return { text: 'هذي نتيجة الجولة', sub: `${what} ${g.isLast ? 'بتطلع' : 'بتبدا'} لحالها`, icon: 'trophy' };
+      return { text: role === 'host' ? `اضغط زر ${what} لما تجهزون` : 'هذي نتيجة الجولة، ننتظر الهوست يكمل', icon: 'trophy', mine: role === 'host' };
+    }
     return g.view && g.view.phaseLabel ? { text: g.view.phaseLabel, icon: 'info' } : null;
   };
   ui.coach = (role) => {
     const el = h('div', { class: 'coach hidden', role: 'status', 'aria-live': 'polite' });
     let last = '';
     el.sync = (state, meId) => {
-      const c = ui.coachFor(state, role, meId);
-      const key = c ? [state.game && state.game.stage, state.game && state.game.round, c.text, c.sub, c.mine].join('|') : '';
+      const c = ui.coachFor(state, role, meId), g = state.game, talk = g && g.view && g.view.discussion;
+      const auto = c && g && g.stage === 'reveal' && g.auto && !g.auto.held && !(talk && !talk.done) ? g.auto : null;      // عداد الجولة الجاية
+      const key = c ? [state.game && state.game.stage, state.game && state.game.round, c.text, c.sub, c.mine, auto && auto.endsAt].join('|') : '';
       if (key === last) return;
       last = key;
       el.classList.toggle('hidden', !c);
@@ -138,6 +143,7 @@
       if (!c) return;
       el.className = 'coach' + (c.mine ? ' coach--mine' : '');
       el.append(h('span', { class: 'coach-ic' }, J.icon(c.icon || 'hand')), h('span', { class: 'grow' }, h('b', null, c.text), c.sub ? h('small', null, c.sub) : null));
+      if (auto) el.append(h('span', { class: 'coach-next', 'data-deadline': auto.endsAt, 'data-tick': role === 'tv' ? '1' : '' }, Math.max(0, Math.ceil((auto.endsAt - J.now()) / 1000))));
       void el.offsetWidth; el.classList.add('coach--in');
       if (role !== 'host') J.sfx.play('coach');
       if (c.mine && role === 'player' && navigator.vibrate) { try { navigator.vibrate(70); } catch (e) { /* تجاهل */ } }

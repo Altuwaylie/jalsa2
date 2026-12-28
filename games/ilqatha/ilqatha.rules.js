@@ -30,7 +30,7 @@ module.exports = {
       teamGuessLock: true,                     // قفل التخمين الجماعي: أول تخمين من أي عضو يقفل التخمين على باقي الفريق، وخطؤه = فشل الدور فورا
     },
     timeoutPenalty: { points: 1 },             // ifTimeOutBeforeClue: خصم من الملمح + خسارة الدور
-    maxCyclesPerRound: 2,                      // أقصى دورات لكل الفرق في الجولة الواحدة قبل إغلاقها بلا فائز
+    idleCycles: 2,                             // الكلمة تستمر لين أحد يلقطها. تتقفل بس لو مر على كل الفرق دورتين كاملة ومحد لمح (يعني محد يلعب)
   },
 
   maxWordLength: 18,
@@ -42,6 +42,7 @@ module.exports = {
   /* بنك الأسئلة في ملف بيانات مستقل قابل للتوسيع (word / numeric_estimate / convergent) */
   bank: BANK,
   words: BANK.items,
+  playTypes: ['word'],           // كلمات سرية بس. أسئلة الأرقام موقفة لأن سؤالها يطلع للكل
 
   /* الألقاب العامة والخاصة لهذي اللعبة في config/titles.config.js */
 };

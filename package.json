@@ -1,12 +1,12 @@
 {
   "name": "jalsa",
-  "version": "2.11.2",
+  "version": "2.13.0",
   "private": true,
   "description": "جلسة — منصة ألعاب جماعية للجلسات (بدون اعتماديات خارجية)",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node test/logic.test.js && node test/ilqatha.test.js && node test/jurhum.test.js && node test/simulate.js && node test/simulate2.js && node test/redesign.test.js && node test/simulate3.js && node test/round3.test.js && node test/round4.test.js && node test/titles.test.js && node test/career.test.js && node test/tour.test.js && node test/hostplay.test.js && node test/speed.test.js",
+    "test": "node test/logic.test.js && node test/ilqatha.test.js && node test/jurhum.test.js && node test/simulate.js && node test/simulate2.js && node test/redesign.test.js && node test/simulate3.js && node test/round3.test.js && node test/round4.test.js && node test/titles.test.js && node test/career.test.js && node test/tour.test.js && node test/hostplay.test.js && node test/speed.test.js && node test/autonext.test.js",
     "fonts": "node scripts/fetch-fonts.js"
   },
   "engines": {

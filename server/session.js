@@ -43,6 +43,7 @@ class GameSession {
     this.final = null;
     this.timers = new Set();
     this.autoTimer = null;
+    this.auto = null;               // عداد الجولة الجاية: { endsAt, total, held }
     this.disposed = false;
     this.instance = mod.createInstance(this._makeCtx());
     for (const m of REQUIRED_INSTANCE) {
@@ -226,16 +227,41 @@ class GameSession {
     for (const pid of this.participants) deltas[pid] = this.roundLedger.points(pid);
     this.roundResult = { round: this.round, deltas, titles: computeTitles(this._defs('round'), teams, this.roundLedger), achievements: this._achieve('round', this.roundLedger) };
     this.room.cue('reveal', { to: 'all' });
+    if (this.platform.flow.autoAdvanceReveal) this._autoNext(this._revealSeconds());
     this.room.broadcast();
-    if (this.platform.flow.autoAdvanceReveal) {
-      this.autoTimer = setTimeout(() => this.next(), this.platform.flow.autoAdvanceSeconds * 1000);
-    }
+  }
+
+  /** كم تجلس نتيجة الجولة قبل ما تبدا اللي بعدها */
+  _revealSeconds() {
+    const f = this.platform.flow;
+    let talk = null;
+    try { talk = (this.instance.view('tv') || {}).discussion; } catch (e) { /* لعبة بدون نقاش */ }
+    if (talk && talk.endsAt) return Math.ceil((talk.endsAt - Date.now()) / 1000) + f.autoAdvanceAfterTalk;
+    const special = new Set(Object.values(this.roundResult.achievements).flat()).size;
+    return ((f.autoAdvanceByGame || {})[this.mod.id] || f.autoAdvanceSeconds) + Math.min(3, special) * f.autoAdvanceTitleSeconds;
+  }
+  _autoNext(secs) {
+    clearTimeout(this.autoTimer);
+    this.auto = { endsAt: Date.now() + secs * 1000, total: secs * 1000, held: false };
+    this.autoTimer = setTimeout(() => {
+      if (this.disposed || this.stage !== 'reveal') return;
+      if (this.active().length < this.rules.minPlayers) { this.holdNext(true); this.room.broadcast(); return; }      // ناقصين لاعبين: ننتظر الهوست
+      try { this.next(); } catch (e) { console.error('[autoNext]', e); }
+    }, secs * 1000);
+  }
+  /** الهوست: يوقف عداد الجولة الجاية أو يرجعه */
+  holdNext(on) {
+    if (this.stage !== 'reveal' || !this.auto || this.auto.held === on) return;
+    if (!on) { this._autoNext(this.platform.flow.autoAdvanceSeconds); return; }
+    clearTimeout(this.autoTimer);
+    this.auto = { held: true };
   }
 
   /** الهوست: الجولة التالية (أو النتيجة النهائية بعد آخر جولة) */
   next() {
     if (this.stage !== 'reveal') return false;
     clearTimeout(this.autoTimer);
+    this.auto = null;
     if (this.round < this.totalRounds) this._beginRound(this.round + 1);
     else this._finalize();
     return true;
@@ -254,6 +280,7 @@ class GameSession {
 
   _finalize() {
     this._clearTimers();
+    clearTimeout(this.autoTimer); this.auto = null;
     this.stage = 'final';
     const teams = this.room.teamMembers(this.participants);
     const titles = computeTitles(this._defs('game'), teams, this.gameLedger);
@@ -354,7 +381,7 @@ class GameSession {
       const viewRole = role === 'player' && g.participant ? 'player' : (role === 'host' && (this.mod.hostSafe || !this.hostPlays()) ? 'host' : 'tv');
       try { g.view = tidy(this.instance.view(viewRole, pid)); } catch (e) { console.error('[view]', e); }
     }
-    if (this.stage === 'reveal') g.roundResult = this.roundResult;
+    if (this.stage === 'reveal') { g.roundResult = this.roundResult; g.auto = this.auto; }
     if (this.stage === 'final') g.final = this.final;
     return g;
   }

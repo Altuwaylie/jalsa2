@@ -468,6 +468,7 @@ class Room {
       case 'h:tourClose': if (this.tour && this.tour.stage === 'done') this.closeTour(); break;
       case 'h:skipIntro': if (this.session) this.session.skipIntro(); return;
       case 'h:next': if (this.session) this.session.next(); return;
+      case 'h:hold': if (this.session) this.session.holdNext(!!msg.on); break;
       case 'h:gameAct': if (this.session) this.session.onHostAction(msg.type, msg.data); return;
       case 'h:forceEnd': if (this.session) this.session.forceEnd(); return;
       case 'h:endGame': this.endGame(); return;

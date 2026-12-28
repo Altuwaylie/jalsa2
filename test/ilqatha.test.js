@@ -229,6 +229,31 @@ T('سؤال رقمي: السؤال علني والإجابة سرّية، وال
   assert.strictEqual(h.st.finished, 1); assert.strictEqual(h.inst.view('tv').result.success, true);
 });
 
+T('الكلمات السرية بس تنلعب، وما يطلع للباقين إلا التلميحات والتخمينات', () => {
+  let got; const h = makeCtx(mod, ids, { teams, pick: (l) => { got = l; return [word(l)]; }, random: () => 0 }); h.go();
+  assert.ok(got.length >= 250 && got.every((x) => x.type === 'word' && !x.prompt));
+  const v = h.inst.view('tv'); assert.strictEqual(v.prompt, null); assert.ok(!('word' in v) && !('appeal' in v));
+});
+T('مرادفات وغلطات الكتابة تنقبل، والكلمة الثانية لا', () => {
+  const w = (x) => mod.rules.words.find((i) => i.word === x), ok = (x, g) => mod.helpers.isCorrect(w(x), g);
+  for (const [x, g] of [['شاي', 'شاهي'], ['شاي', 'الشاهي'], ['سيارة', 'سيارات'], ['نظارة', 'نضارة'], ['مستشفى', 'مستشفا'], ['صحراء', 'الصحرا'], ['آيسكريم', 'آيس كريم'], ['ثلاجة', 'ثلاجه'], ['برتقال', 'برتقاال'], ['تلفزيون', 'تلفزون']]) assert.ok(ok(x, g), x + ' ' + g);
+  for (const [x, g] of [['طائرة', 'سيارة'], ['مطار', 'مطر'], ['نظارة', 'نظافة'], ['شاي', 'قهوة'], ['كتاب', 'كاتب'], ['مدرسة', 'مدرس']]) assert.ok(!ok(x, g), x + ' ' + g);
+  for (const a of mod.rules.words.filter((i) => i.type === 'word')) for (const b of mod.rules.words) if (b !== a && b.type === 'word') assert.ok(!mod.helpers.isCorrect(a, b.word), a.word + ' = ' + b.word);
+});
+T('الكلمة تستمر لين أحد يلقطها، والتخمينات الغلط تبقى قدام الكل', () => {
+  const h = setup(), say = 'فنجان هيل دلة صباح مجلس بن سواد رغوة تركي ضيوف مرة كوب'.split(' '), no = 'شاي ماء عصير حليب لبن سكر ملح كعك خبز تمر رز سمك'.split(' ');
+  const turn = (c, g) => { const v = h.inst.view('tv'), m = v.guesserIds[0]; h.inst.onAction(v.giverId, 'clue', { text: c }); h.inst.onHostAction('approve'); h.inst.onAction(m, 'guess', { text: g }); };
+  say.forEach((c, i) => turn(c, no[i])); let v = h.inst.view('tv'); assert.strictEqual(h.st.finished, 0); assert.strictEqual(v.turn, 13); assert.strictEqual(v.wrongGuesses.length, 12);
+  h.inst.onAction(v.giverId, 'clue', { text: 'محمصة' }); h.inst.onHostAction('approve'); h.inst.onAction(v.guesserIds[0], 'guess', { text: 'شاي' }); assert.strictEqual(h.inst.view('tv').guessLockedBy, null, 'المكررة ما تضيع الدور');
+  h.inst.onAction(v.guesserIds[0], 'guess', { text: 'قهوة' }); assert.strictEqual(h.st.finished, 1); assert.strictEqual(h.st.awards[v.guesserIds[0]], 1);
+});
+T('الهوست يحسب التخمين صح للفريق اللي قاله، لين ينزل تلميح جديد', () => {
+  const h = setup(), v = h.inst.view('tv'), m = v.guesserIds[0]; h.inst.onAction(v.giverId, 'clue', { text: 'فنجان' }); h.inst.onHostAction('approve'); h.inst.onAction(m, 'guess', { text: 'كهوة' });
+  assert.notStrictEqual(h.inst.view('tv').teamId, v.teamId); assert.strictEqual(h.inst.view('host').appeal.text, 'كهوة'); h.inst.onHostAction('count');
+  assert.strictEqual(h.st.finished, 1); assert.strictEqual(h.st.awards[m], 3); assert.strictEqual(h.st.awards[v.giverId], 3); assert.strictEqual(h.inst.view('tv').result.teamId, v.teamId); assert.strictEqual(h.st.stats[m].wrong.sum, 0);
+  const g = setup(), a = g.inst.view('tv'); g.inst.onAction(a.giverId, 'clue', { text: 'فنجان' }); g.inst.onHostAction('approve'); g.inst.onAction(a.guesserIds[0], 'guess', { text: 'شاي' }); const b = g.inst.view('tv'); g.inst.onAction(b.giverId, 'clue', { text: 'هيل' }); g.inst.onHostAction('approve'); g.inst.onHostAction('count'); assert.strictEqual(g.st.finished, 0);
+});
+
 let pass = 0, failed = 0;
 for (const [n, f] of tests) { try { f(); pass++; console.log('  ✓', n); } catch (e) { failed++; console.log('  ✗', n, '\n     ', e.message); } }
 console.log(`\n${failed ? '❌' : '✅'} اختبارات إلقطها: ${pass}/${tests.length}`);

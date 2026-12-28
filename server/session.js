@@ -78,12 +78,17 @@ class GameSession {
       finishRound: () => s.finishRound(),
       takeItems: (list, n, keyFn) => s.takeItems(list, n, keyFn),
       memory: s.room.memoryFor(s.mod.id),
+      /** الهوست يلعب معهم؟ وقتها ما ينعطى أسرار، واللعبة تحكم بنفسها بدل قراراته */
+      get hostPlays() { return s.hostPlays(); },
     };
   }
 
   active() {
     return [...this.participants].filter((id) => { const p = this.room.players.get(id); return p && p.online; });
   }
+
+  /** الهوست مشارك في هذي اللعبة (أو داخل الجولة الجاية) */
+  hostPlays() { const id = this.room.hostPid; return !!id && (this.participants.has(id) || this.waiting.has(id)); }
 
   award(pid, pts) {
     const sc = this.platform.scoring;
@@ -239,6 +244,9 @@ class GameSession {
   /** الهوست: إنهاء المرحلة الحالية فورا */
   forceEnd() {
     if (this.stage !== 'play') return false;
+    let setup = false;
+    try { setup = !!(this.instance.view('tv') || {}).setup; } catch (e) { /* لعبة بدون تجهيز */ }
+    if (this.hostPlays() && !setup) this.room.alert('الهوست كمل للمرحلة اللي بعدها', 'info');      // يلعب معهم؟ الكل يدري إذا تخطى
     try { this.instance.forceEnd(); } catch (e) { console.error('[forceEnd]', e); }
     this.room.broadcast();
     return true;
@@ -317,6 +325,7 @@ class GameSession {
   /** إجراء من الهوست موجه للعبة الجارية (مثل قبول/رفض تلميح) */
   onHostAction(type, data) {
     if (this.stage !== 'play' || typeof this.instance.onHostAction !== 'function') return;
+    if (this.hostPlays() && !this.mod.hostSafe) return;                    // قرارات تعتمد على أسرار اللعبة
     try { this.instance.onHostAction(String(type || ''), data || {}); } catch (e) { console.error('[onHostAction]', e); }
     this.room.broadcast();
   }
@@ -339,9 +348,10 @@ class GameSession {
     };
     if (this.stage === 'intro' && this.guide) { g.guide = true; g.ready = [...this.ready]; }
     if (this.stage === 'intro' && this.notice) g.notice = this.notice;
+    if (role === 'host') g.hostPlays = this.hostPlays();
     if (role === 'player') { g.participant = this.participants.has(pid); g.waiting = this.waiting.has(pid); }
     if (this.stage === 'play' || this.stage === 'reveal') {
-      const viewRole = role === 'player' && g.participant ? 'player' : (role === 'host' ? 'host' : 'tv');
+      const viewRole = role === 'player' && g.participant ? 'player' : (role === 'host' && (this.mod.hostSafe || !this.hostPlays()) ? 'host' : 'tv');
       try { g.view = tidy(this.instance.view(viewRole, pid)); } catch (e) { console.error('[view]', e); }
     }
     if (this.stage === 'reveal') g.roundResult = this.roundResult;

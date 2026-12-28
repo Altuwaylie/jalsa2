@@ -161,6 +161,26 @@ module.exports = {
       return null;
     }
 
+    /** حروف الكلمة الأصلية بدون حروف العلة: «كتاب» و«مكتبة» و«كاتب» كلها من كتب */
+    const bones = (w) => stripAl(normalizeAr(w)).replace(/[اويهء]/g, '');
+    /** فحص أشد لما ما يكون فيه هوست يراجع التلميح */
+    function strictClue(text) {
+      if (!/^[ء-ي\u064B-\u0652]+$/.test(text)) return 'اكتب كلمة عربية بس، بدون أرقام ولا إنجليزي';
+      if (new Set(normalizeAr(text)).size < 2) return 'هذي مو كلمة، اكتب غيرها';
+      const b = bones(text);
+      if ([S.item.word, ...(S.item.acceptedAnswers || [])].some((a) => { const x = bones(a); return x.length >= 3 && b.includes(x); })) return 'تلميحك من نفس أصل الكلمة، غيره';
+      return null;
+    }
+    function approve(reason) {
+      S.clues.push({ n: S.clues.length + 1, teamId: C.teamId, giverId: C.giverId, text: C.pending.text });
+      S.log.push({ id: C.giverId, ok: true, text: `لمح بـ «${C.pending.text}»`, reason });
+      C.pending = null;
+      C.phase = 'guess';
+      C.guessEndsAt = ctx.now() + TR.guessingPhase.timeLimit * 1000;
+      C.handle = ctx.setTimer(onGuessTimeout, TR.guessingPhase.timeLimit * 1000);
+      ctx.cue('hint', { to: 'all' });
+    }
+
     return {
       startRound() {
         const item = ctx.takeItems(R.words, 1, (x) => x.word)[0];
@@ -184,7 +204,7 @@ module.exports = {
           if (C.phase !== 'clue' || pid !== C.giverId) return;
           const p = parseOneWord(data.text, R.maxWordLength);
           if (!p.ok) return ctx.notify(pid, p.reason, 'warn');
-          const bad = validClue(p.text);
+          const bad = validClue(p.text) || (ctx.hostPlays ? strictClue(p.text) : null);
           if (bad) return ctx.notify(pid, bad, 'warn');
           const left = C.clueEndsAt - ctx.now();
           if (left <= 0) return;                               // انتهى الوقت فعليا (المؤقت على وشك الإطلاق)
@@ -194,6 +214,7 @@ module.exports = {
           C.pending = { text: p.text };
           C.phase = 'review';
           ctx.cue('vote', { to: 'all' });
+          if (ctx.hostPlays) approve('التلميح نظامي والفريق بدا يخمن');             // الهوست يلعب معهم: الفحص التلقائي هو الحكم
         } else if (type === 'guess') {
           if (C.phase !== 'guess' || !C.guesserIds.includes(pid)) return;
           // قفل التخمين الجماعي: أول إرسال من أي عضو يقفل الباب على بقية الفريق (يحسم على الخادم)
@@ -216,13 +237,7 @@ module.exports = {
       onHostAction(type) {
         if (!S || S.stage !== 'play' || !C || C.phase !== 'review' || !C.pending) return;
         if (type === 'approve') {
-          S.clues.push({ n: S.clues.length + 1, teamId: C.teamId, giverId: C.giverId, text: C.pending.text });
-          S.log.push({ id: C.giverId, ok: true, text: `لمح بـ «${C.pending.text}»`, reason: 'الهوست وافق والفريق بدا يخمن' });
-          C.pending = null;
-          C.phase = 'guess';
-          C.guessEndsAt = ctx.now() + TR.guessingPhase.timeLimit * 1000;
-          C.handle = ctx.setTimer(onGuessTimeout, TR.guessingPhase.timeLimit * 1000);
-          ctx.cue('hint', { to: 'all' });
+          approve('الهوست وافق والفريق بدا يخمن');
           ctx.notify(C.giverId, 'الهوست وافق على تلميحك', 'ok');
         } else if (type === 'reject') {
           S.log.push({ id: C.giverId, ok: false, text: `الهوست رفض «${C.pending.text}»`, reason: 'كمل بالوقت الباقي وكتب غيره' });

@@ -15,6 +15,7 @@ module.exports = {
   clientScript: 'mafia.client.js',
   rules,
   lateJoin: false,
+  hostSafe: true,                  // لوحة الهوست تشتغل حتى لو هو يلعب، بس بدون أسرار (ctx.hostPlays)
   sideWinners: ({ pids, stat }) => pids.filter((id) => ['wonTown', 'wonMafia', 'wonSolo', 'fool'].some((k) => stat(id, k) > 0)),
 
   createInstance(ctx) {
@@ -232,7 +233,7 @@ module.exports = {
       },
 
       onHostAction(type, d) {
-        if (type === 'peek') { peek = !!d.on; return; }
+        if (type === 'peek') { peek = !!d.on && !ctx.hostPlays; return; }
         if (!S) return;
         if (S.stage === 'setup') {
           if (type === 'mafia') cfg.mafia = Math.max(1, Math.min(plan().max, Math.round(Number(d.n)) || 1));
@@ -307,7 +308,8 @@ module.exports = {
           if (st === 'revenge') v.me.take = S.verdict.out === pid;
         }
         if (role === 'host') {
-          v.peek = peek; v.log = G.log.filter((x) => peek || !x.secret);
+          if (ctx.hostPlays) peek = false;
+          v.peek = peek; v.noPeek = !!ctx.hostPlays; v.log = G.log.filter((x) => peek || !x.secret);
           if (peek) { v.roles = Object.fromEntries(G.role); v.chat = G.chat; v.picks = st === 'night' ? [...S.acts].map(([id, a]) => ({ id, kill: a.kill || null, power: a.power || null })) : st === 'vote' ? [...S.votes].map(([id, to]) => ({ id, power: to })) : []; }
         }
         if (st === 'reveal') {

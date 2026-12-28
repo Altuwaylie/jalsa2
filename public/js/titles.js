@@ -170,6 +170,7 @@
     J.sfx.play('stick');
   }
   function reveal(s) {
+    if (J.quiet) return;                                  // الهوست يلعب: العرض يطلع في لوحة اللعب
     if (live.el) live.el.remove();
     const d = s.kind === 'career' ? def(s.id) : J.cfg.achievements[s.key];
     if (!d) return;

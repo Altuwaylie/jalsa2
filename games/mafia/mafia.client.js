@@ -184,6 +184,7 @@
 
   J.games.mafia = {
     hostLive: false,
+    hostSafe: true,
     guide: {
       goal: 'بينكم مافيا متخفين. بالليل يطلعون واحد، وبالنهار تتناقشون وتصوتون عشان تكشفونهم.',
       steps: [
@@ -280,14 +281,14 @@
       J.mountKeyed(root, 'host', () => {
         const box = h('div', { class: 'card stack' }); root.append(box); let sig = '';
         return (c) => {
-          const vv = c.view, k = JSON.stringify([vv.stage, vv.timer, vv.progress, vv.dead, vv.log, vv.peek, vv.picks, vv.chat, vv.mayor, vv.muted]);
+          const vv = c.view, k = JSON.stringify([vv.stage, vv.timer, vv.progress, vv.dead, vv.log, vv.peek, vv.picks, vv.chat, vv.mayor, vv.muted, vv.noPeek]);
           if (k === sig || vv.stage === 'reveal') return; sig = k;
           const nm = (x) => (x === 'none' ? 'ولا أحد' : name(x)), done = vv.progress.filter((x) => x.done).length;
           box.textContent = '';
           box.append(...[h('div', { class: 'row between' }, h('h3', null, J.icon(vv.stage === 'night' ? 'moon' : 'sun'), `اليوم ${vv.n}: ${vv.phaseLabel}`), vv.progress.length ? h('span', { class: 'badge badge--auto' }, `${done} من ${vv.progress.length} ${vv.stage === 'vote' ? 'صوتوا' : 'خلصوا'}`) : null),
             timerBox(vv, false), vv.stage === 'day' ? h('button', { type: 'button', class: 'btn btn--block', onclick: () => J.hostAct('more') }, J.icon('clock'), 'زيد 30 ثانية') : null,
             vv.stage === 'dawn' ? dawnScene(vv) : null, people(vv, vv.roles),
-            h('button', { type: 'button', class: 'switch' + (vv.peek ? ' on' : ''), role: 'switch', 'aria-checked': String(vv.peek), onclick: () => J.hostAct('peek', { on: !vv.peek }) }, h('i'), h('span', null, 'اعرض لي الأدوار وكل الأسرار')), vv.peek ? null : h('div', { class: 'muted' }, 'لا تفتحها لو أنت تلعب معهم أو شاشتك قدامهم'),
+            vv.noPeek ? h('div', { class: 'muted' }, 'أنت تلعب معهم، فالأسرار مخفية عنك هنا') : h('button', { type: 'button', class: 'switch' + (vv.peek ? ' on' : ''), role: 'switch', 'aria-checked': String(vv.peek), onclick: () => J.hostAct('peek', { on: !vv.peek }) }, h('i'), h('span', null, 'اعرض لي الأدوار وكل الأسرار')), vv.peek || vv.noPeek ? null : h('div', { class: 'muted' }, 'لا تفتحها لو شاشتك قدامهم'),
             vv.peek && vv.picks.length ? h('div', { class: 'stack-sm' }, h('h3', null, vv.stage === 'vote' ? 'الأصوات' : 'اختيارات الليلة'), vv.picks.map((p) => h('div', { class: 'maf-note' }, J.icon(RO[vv.roles[p.id]].icon), h('span', null, `${name(p.id)}: ${[p.kill ? `يبي يطلع ${nm(p.kill)}` : '', p.power ? nm(p.power) : ''].filter(Boolean).join('، و')}`)))) : null,
             vv.peek && vv.chat.length ? h('div', { class: 'stack-sm' }, h('h3', null, 'دردشة المافيا'), h('div', { class: 'maf-log' }, vv.chat.slice(-12).map((x) => h('div', { class: 'maf-note' }, J.icon('flame'), h('span', null, `${name(x.id)}: ${x.t}`))))) : null,
             vv.log.length ? h('div', { class: 'stack-sm' }, h('h3', null, J.icon('book'), 'وش صار للحين'), h('div', { class: 'maf-log' }, [...vv.log].reverse().map((x) => h('div', { class: 'maf-note' }, J.icon(x.icon), h('span', null, x.text), h('small', null, `يوم ${x.n}`))))) : null].filter(Boolean));

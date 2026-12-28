@@ -13,8 +13,8 @@
 
   /* كل قسم ينرسم من جديد فقط لما تتغير بياناته، فما تضيع ضغطة ولا يرمش شي */
   const slots = {};
-  const order = ['head', 'coach', 'requests', 'gamePanel', 'main', 'live', 'guide', 'tour', 'result', 'players', 'games', 'titles', 'room'];
-  const SIDE = ['players', 'titles', 'room'], TOP = ['head', 'coach', 'requests'];
+  const order = ['head', 'coach', 'requests', 'gamePanel', 'main', 'live', 'guide', 'tour', 'result', 'mine', 'players', 'joinme', 'games', 'titles', 'room'];
+  const SIDE = ['mine', 'players', 'titles', 'room'], TOP = ['head', 'coach', 'requests'];
 
   /* ───────── نوع الجهاز: جوال (تبويبات وأزرار ثابتة تحت)، تابلت، كمبيوتر. الترتيب في globals.css حسب body[data-device] ───────── */
   const deviceOf = () => { const w = innerWidth, touch = matchMedia('(pointer:coarse)').matches; return w < 700 || (touch && innerHeight < 480) ? 'phone' : w < 1100 || (touch && w < 1400) ? 'tablet' : 'pc'; };
@@ -22,7 +22,7 @@
   const phone = () => device === 'phone';
   addEventListener('resize', () => { const d = deviceOf(); if (d !== device) { device = d; if (J.state) render(J.state); } });
   const setTab = (t) => { tab = t; document.body.dataset.tab = t; [...nav.children].forEach((b) => { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', String(b.dataset.t === t)); }); scrollTo(0, 0); };
-  const TABS = [['play', 'play', 'اللعب'], ['people', 'users', 'اللاعبين'], ['room', 'qr', 'الجلسة']];
+  const TABS = [['mine', 'hand', 'لعبي'], ['play', 'play', 'التحكم'], ['people', 'users', 'اللاعبين'], ['room', 'qr', 'الجلسة']];
   const nav = h('nav', { class: 'host-nav', role: 'tablist' }, TABS.map(([t, icon, label]) => h('button', { type: 'button', role: 'tab', 'data-t': t, onclick: () => { J.sfx.play('tap'); setTab(t); } }, J.icon(icon), h('span', null, label), h('b'))));
   const coach = J.ui.coach('host');
   function put(name, sig, build) {
@@ -154,6 +154,16 @@
       J.ui.tour(t));
   }
 
+  /** الهوست يلعب معهم: لاعب عادي، والأسرار تختفي من لوحته، واللعبة تحكم بنفسها */
+  function joinCard(st) {
+    if (st.mine) return h('div', { class: 'card join-me on' }, J.icon('hand'), h('div', { class: 'grow' }, h('b', null, `أنت تلعب معهم باسم ${st.mine.name}`), h('div', { class: 'muted' }, 'أسرار اللعبة مخفية عنك هنا، مثلك مثلهم')),
+      btn('btn--sm', 'exit', 'اطلع من اللعب', { onclick: async () => { if (await J.dialog({ title: 'تطلع من اللعب؟', text: 'بتروح نقاطك وألقابك في هذي الجلسة، وتبقى هوست.', ok: 'اطلع', danger: true })) send({ t: 'h:play', on: false }); } }));
+    return h('div', { class: 'card join-me' }, J.icon('hand'), h('div', { class: 'grow' }, h('b', null, 'تبي تلعب معهم؟'), h('div', { class: 'muted' }, 'تبقى هوست، بس تختفي عنك الأسرار عشان العدل')),
+      btn('btn--primary btn--sm', 'play', 'العب معهم', { onclick: async () => { const n = await J.dialog({ title: 'وش اسمك باللعب؟', ok: 'يلا', input: { value: localStorage.getItem('jalsa.name') || '', max: 14, placeholder: 'اكتب اسمك' } }); if (n) { localStorage.setItem('jalsa.name', n); send({ t: 'h:play', on: true, name: n }); } } }));
+  }
+  /* ضغطة الهوست في صفحته تفعل صوت لوحة اللعب بعد */
+  document.addEventListener('pointerdown', () => { const f = J.$('.mine-frame'); try { if (f) f.contentWindow.Jalsa.sfx.unlock(); } catch (e) { /* لسه ما حملت */ } });
+
   function games(st) {
     const online = st.room.players.filter((p) => p.online).length;
     if (tourSel) return tourPicker(online);
@@ -192,17 +202,27 @@
       root.append(main, side); document.body.append(nav); setTab('play');
     }
     document.body.dataset.device = device;
-    const phase = st.game ? 'g' + st.game.id : st.room.pick ? 'pick' : st.room.tour ? 'tour' + st.room.tour.i : 'lobby';
+    const setup = !!(st.game && st.game.view && st.game.view.setup);                 // لعبة يجهزها الهوست أول (مثل مافيا)
+    const phase = st.game ? 'g' + st.game.id + setup : st.room.pick ? 'pick' : st.room.tour ? 'tour' + st.room.tour.i : 'lobby';
     document.body.dataset.phase = st.game ? 'game' : st.room.pick ? 'pick' : st.room.tour ? 'tour' : 'lobby';
-    if (phase !== lastPhase) { lastPhase = phase; if (tab !== 'play') setTab('play'); }
-    nav.children[1].lastChild.textContent = st.room.players.length || '';
+    const mine = st.mine, sg = st.game && st.game.stage;
+    J.quiet = !!mine;
+    document.body.dataset.mine = mine ? '1' : '';
+    document.body.dataset.cols = mine || st.game || st.room.tour ? '2' : '1';
+    document.body.dataset.act = sg === 'play' ? '' : st.game || st.room.tour || st.room.pick ? '1' : '';          // وقت اللعب نخفي أزرار التحكم من «لعبي» عشان ما تنضغط بالغلط
+    nav.style.setProperty('--n', mine ? 4 : 3);
+    if (phase !== lastPhase || (tab === 'mine' && !mine)) { lastPhase = phase; const t = mine && phase !== 'lobby' && !setup ? 'mine' : 'play'; if (tab !== t) setTab(t); }
+    put('mine', [mine && mine.token], mine ? () => h('iframe', { class: 'mine-frame', title: 'لوحة لعبك', allow: 'autoplay', src: `/play?r=${st.room.code}&t=${mine.token}` }) : null);
+    put('joinme', [mine, st.room.players.length], !st.game && !st.room.pick ? () => joinCard(st) : null);
+    nav.children[2].lastChild.textContent = st.room.players.length || '';
+    nav.children[1].lastChild.textContent = st.requests.length || '';
     const g = st.game, r = st.room;
     put('head', [r.code, phone()], () => header(st));
     put('room', [r.code, J.origin], phone() ? () => roomCard(st) : null);
     coach.sync(st);
     put('requests', [st.requests, st.joinTeams, r.teams], st.requests.length ? () => requests(st) : null);
     const mod = g && J.games[g.id];
-    if (g && g.stage === 'play' && mod && mod.host) {
+    if (g && g.stage === 'play' && mod && mod.host && (mod.hostSafe || !g.hostPlays)) {
       const s = slots.gamePanel;
       if (s.__sig !== 'live') { s.textContent = ''; s.__key = null; s.__sig = 'live'; }
       mod.host(s, { view: g.view, game: g, state: st, act: J.hostAct, cfg: J.cfg });      // لوحة اللعبة (قبول/رفض) فوق باقي التحكم

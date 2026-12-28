@@ -108,6 +108,7 @@
     if (queue.length && !alertWrap.children.length) { const [m, k] = queue.shift(); show(m, k); }
   };
   J.alert = (msg, kind) => {
+    if (J.quiet && kind !== 'join' && kind !== 'warn') return;
     if (!alertWrap) { alertWrap = h('div', { class: 'alerts', role: 'status', 'aria-live': 'polite' }); document.body.append(alertWrap); }
     if (queue.some((q) => q[0] === msg) || [...alertWrap.children].some((x) => x.dataset.msg === msg)) return;
     if (kind === 'warn' || kind === 'join') queue.unshift([msg, kind, Date.now()]); else queue.push([msg, kind, Date.now()]);     // المهم يسبق
@@ -181,6 +182,7 @@
       s.connect(f).connect(g).connect(c.destination); s.start(t0, Math.random()); s.stop(t0 + dur + 0.05);
     },
     play(name) {
+      if (J.quiet) return;                                               // الهوست يلعب: الصوت من لوحة اللعب نفسها
       const t = this.tone.bind(this);
       switch (name) {
         case 'tap': t(660, 0.06, 'triangle', 0.1); break;
@@ -218,6 +220,7 @@
   J.fx = {
     canvas: null, parts: [], raf: 0,
     confetti(n = 140, power = 1) {
+      if (J.quiet) return;
       if (!this.canvas) {
         this.canvas = h('canvas', { id: 'fx' });
         document.body.append(this.canvas);
@@ -270,7 +273,7 @@
    */
   J.connect = function (opts) {
     J.role = opts.role;
-    let tries = 0, pingT = 0, ready = null, bar = null;
+    let tries = 0, pingT = 0, moved = false, ready = null, bar = null;
     const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
 
     function setBar(on) {
@@ -286,7 +289,9 @@
         clearInterval(pingT);
         pingT = setInterval(() => J.send({ t: 'ping' }), 20000);
       };
+      const sock = ws;
       ws.onmessage = async (e) => {
+        if (sock !== ws) return;                                         // رسالة متأخرة من اتصال قديم لنفس الصفحة
         let m; try { m = JSON.parse(e.data); } catch (x) { return; }
         if (m.t === 'welcome') {
           J.cfg = m.cfg;
@@ -311,10 +316,11 @@
         else if (m.t === 'join:rejected') opts.onRejected && opts.onRejected(m.msg);
         else if (m.t === 'error') opts.onError && opts.onError(m.msg);
         else if (m.t === 'kicked') { opts.onKicked && opts.onKicked(); }
-        else if (m.t === 'replaced') { J.toast('الجلسة انفتحت من جهاز ثاني', 'warn'); }
+        else if (m.t === 'replaced') { moved = true; J.dialog({ title: 'انفتحت من مكان ثاني', text: 'نفس اللاعب شغال الحين في صفحة أو جهاز ثاني.', ok: 'كمل من هنا', cancel: 'خلاص' }).then((y) => y && location.reload()); }
       };
       ws.onclose = () => {
         clearInterval(pingT);
+        if (moved) return;                                               // ما نتهاوش على نفس اللاعب بين صفحتين
         setBar(true);
         setTimeout(open, Math.min(4000, 400 * ++tries));
       };

@@ -24,6 +24,7 @@ class Room {
     this.achievements = new Map();  // pid → Map('gameId:id' → عدد المرات)
     this.requests = new Map();      // reqId → طلب انضمام ينتظر الهوست
     this.teamNames = {};            // أسماء فرق عدلها الهوست
+    this.hostPid = null;            // لاعب الهوست لو نزل يلعب معهم
     this.onAccept = null;           // (conn, player) يربطها server/index.js ليرسل welcome
     this._used = new Map();
     this._memory = new Map();
@@ -129,11 +130,14 @@ class Room {
   /** سجل الألقاب الثابتة الجاي من جهاز اللاعب */
   mergeCareer(p, raw) { p.career = career.merge(p.career, career.clean(raw)); career.award(p.career); }
   sendCareer(p) { if (p.conn) p.conn.send(JSON.stringify({ t: 'career', c: p.career })); }
+  /** الهوست ينزل يلعب: لاعب عادي مثلهم، ورمزه يروح لصفحة الهوست بس */
+  hostJoin(name) { if (!this.hostPid) this.hostPid = this.addPlayer(name).id; }
   canRename(p) { return p.canRename === null ? this.allowRename : p.canRename; }
   removePlayer(pid) {
     const p = this.players.get(pid);
     if (!p) return;
     this.players.delete(pid);
+    if (this.hostPid === pid) this.hostPid = null;
     this.ledger.remove(pid);
     this.badges.delete(pid);
     this.achievements.delete(pid);
@@ -362,7 +366,8 @@ class Room {
     const send = (c, extra) => c.send(JSON.stringify({ t: 'state', now, room: pub, ...extra }));
     const requests = [...this.requests.values()].map((r) => ({ id: r.id, name: r.name, teamId: r.teamId }));
     const joinTeams = requests.length ? this.joinableTeams().map((t) => t.id) : [];
-    for (const c of this.hosts) send(c, { requests, joinTeams, game: this.session ? this.session.envelope('host') : null });
+    const hp = this.hostPid && this.players.get(this.hostPid), mine = hp ? { id: hp.id, name: hp.name, token: hp.token } : null;
+    for (const c of this.hosts) send(c, { mine, requests, joinTeams, game: this.session ? this.session.envelope('host') : null });
     for (const c of this.tvs) send(c, { game: this.session ? this.session.envelope('tv') : null });
     for (const p of this.players.values()) {
       if (!p.conn) continue;
@@ -448,6 +453,7 @@ class Room {
         if (p) p.canRename = msg.value === null ? null : !!msg.value;
         break;
       }
+      case 'h:play': if (msg.on) this.hostJoin(msg.name); else if (this.hostPid) this.removePlayer(this.hostPid); break;
       case 'h:kick': this.removePlayer(msg.playerId); break;
       case 'h:startGame': if (this.phase === 'lobby') this.startGame(String(msg.gameId)); else throw new Error('فيه لعبة شغالة الحين'); return;
       case 'h:pickTeams': if (this.phase === 'lobby') this.openPick(String(msg.gameId)); break;

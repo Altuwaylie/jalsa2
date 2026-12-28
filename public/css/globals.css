@@ -693,11 +693,33 @@ body.tv .pick-teams{grid-template-columns:repeat(var(--n),1fr);gap:1.4vw}
 .act-bar{align-items:stretch}
 /* كمبيوتر وتابلت عريض وقت اللعب: التحكم والعرض يمين، واللاعبين يسار */
 @media (min-width:900px){
-body.host[data-phase=game]:not([data-device=phone]) #root,body.host[data-phase=tour]:not([data-device=phone]) #root{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);align-items:start}
-body.host[data-phase=game]:not([data-device=phone]) #root>.host-slot,body.host[data-phase=game]:not([data-device=phone]) #root>.coach,body.host[data-phase=tour]:not([data-device=phone]) #root>.host-slot,body.host[data-phase=tour]:not([data-device=phone]) #root>.coach{grid-column:1/-1}
-body.host[data-phase=game]:not([data-device=phone]) :is(.host-main,.host-side),body.host[data-phase=tour]:not([data-device=phone]) :is(.host-main,.host-side){display:flex;flex-direction:column;gap:var(--sp-md);order:20;min-width:0}
-body.host[data-phase=game]:not([data-device=phone]) .host-side .teams-grid,body.host[data-phase=tour]:not([data-device=phone]) .host-side .teams-grid{grid-template-columns:1fr}
+body.host[data-cols="2"]:not([data-device=phone]) #root{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);align-items:start}
+body.host[data-cols="2"]:not([data-device=phone]) #root>:is(.host-slot,.coach){grid-column:1/-1}
+body.host[data-cols="2"]:not([data-device=phone]) :is(.host-main,.host-side){display:flex;flex-direction:column;gap:var(--sp-md);order:20;min-width:0}
+body.host[data-cols="2"]:not([data-device=phone]) .host-side .teams-grid{grid-template-columns:1fr}
+body.host[data-mine="1"]:not([data-device=phone]) #root{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
 }
+/* لوحة الفرق والهوست يلعب: الفرق يمين ولوحة لعبه يسار */
+@media (min-width:900px){
+body.host[data-mine="1"][data-phase=pick]:not([data-device=phone]) .host-main{display:none}
+body.host[data-mine="1"][data-phase=pick]:not([data-device=phone]) .host-side{display:contents}
+body.host[data-mine="1"][data-phase=pick]:not([data-device=phone]) .host-slot--players{grid-column:1;order:21!important}
+body.host[data-mine="1"][data-phase=pick]:not([data-device=phone]) .host-slot--mine{grid-column:2;order:22!important}
+}
+/* الهوست يلعب معهم */
+.join-me{display:flex;align-items:center;gap:12px;padding:14px 18px;flex-wrap:wrap}
+.join-me>.ic{width:32px;height:32px;color:var(--c-primary);flex:none}.join-me .grow{min-width:0;flex:1 1 12em}.join-me.on{background:color-mix(in srgb,var(--c-gold) 24%,var(--c-surface));border-color:var(--c-gold-edge)}
+.mine-frame{display:block;width:100%;height:min(82vh,860px);border:3px solid var(--c-primary);border-radius:var(--r-lg);background:var(--c-bg)}
+body[data-device=phone] .host-slot--mine{position:fixed;inset:0 0 calc(66px + env(safe-area-inset-bottom));z-index:30;visibility:hidden;pointer-events:none}
+body[data-device=phone][data-act="1"] .host-slot--mine{bottom:calc(140px + env(safe-area-inset-bottom))}
+body[data-device=phone][data-tab=mine] .host-slot--mine{visibility:visible;pointer-events:auto}
+body[data-device=phone] .mine-frame{height:100%;border:0;border-radius:0}
+body[data-device=phone]:not([data-mine="1"]) .host-nav [data-t=mine]{display:none}
+/* في تبويب «لعبي» يبقى من التحكم زره الأساسي بس */
+body[data-device=phone][data-tab=mine] #root>*:not(.host-main):not(.host-side){display:none}
+body[data-device=phone][data-tab=mine] .host-main>:not(.host-slot--main):not(.host-slot--tour){display:none}
+body[data-device=phone][data-tab=mine][data-phase=pick] .host-side>.host-slot--players{display:block}
+body[data-device=phone][data-tab=mine] :is(.host-main,.host-slot--players) .card>:not(.act-bar),body[data-device=phone][data-tab=mine][data-act=""] .act-bar{display:none}
 /* تابلت: خانات أكبر للمس، والأزرار الأساسية ثابتة تحت */
 body[data-device=tablet] .games-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 body[data-device=tablet] .icon-btn{min-width:48px;min-height:48px}
@@ -709,13 +731,13 @@ body[data-device=phone] .card{padding:14px}
 .host-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r-lg);background:var(--c-surface);border:1px solid var(--c-border)}
 .host-bar>.ic{width:28px;height:28px;color:var(--c-danger)}
 .host-bar .room-code{font-size:30px;line-height:1.2;text-align:start}
-body[data-device=phone] .host-nav{position:fixed;bottom:0;inset-inline:0;z-index:40;display:grid;grid-template-columns:repeat(3,1fr);padding:4px 8px calc(4px + env(safe-area-inset-bottom));background:var(--c-surface);border-top:2px solid var(--c-edge)}
+body[data-device=phone] .host-nav{position:fixed;bottom:0;inset-inline:0;z-index:40;display:grid;grid-template-columns:repeat(var(--n,3),1fr);padding:4px 8px calc(4px + env(safe-area-inset-bottom));background:var(--c-surface);border-top:2px solid var(--c-edge)}
 .host-nav button{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0;border:0;border-radius:var(--r-md);background:none;color:var(--c-text-muted);font-weight:700;font-size:14px;line-height:1.4}
 .host-nav .ic{width:25px;height:25px}
 .host-nav .on{background:var(--c-primary);color:var(--c-text-inverse)}
 .host-nav b{position:absolute;top:3px;inset-inline-start:calc(50% + 10px);min-width:20px;height:20px;border-radius:99px;background:var(--c-gold);color:var(--c-text);font-size:13px;line-height:20px}
 .host-nav b:empty{display:none}
-body[data-device=phone][data-tab=play] .host-side>:not(.pickme),body[data-device=phone]:not([data-tab=play]) .host-main,body[data-device=phone][data-tab=people] .host-slot--room,body[data-device=phone][data-tab=room] :is(.host-slot--players,.host-slot--titles){display:none}
+body[data-device=phone]:is([data-tab=play],[data-tab=mine]) .host-side>:not(.host-slot--mine),body[data-device=phone]:not([data-tab=play]):not([data-tab=mine]) .host-main,body[data-device=phone][data-tab=people] .host-slot--room,body[data-device=phone][data-tab=room] :is(.host-slot--players,.host-slot--titles){display:none}
 body[data-device=phone][data-phase=pick][data-tab=play] .host-slot--players{display:block}
 body[data-device=phone]:not([data-tab=play]) #root>.coach{display:none}
 body[data-device=phone] #root .coach{position:sticky;top:6px;z-index:20;padding:8px 12px;gap:10px}

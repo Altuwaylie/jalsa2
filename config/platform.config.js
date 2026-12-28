@@ -22,6 +22,8 @@
  *  - تمنح الألقاب داخل كل فريق على حدة، ولا تمنح إذا تساوى كل أعضاء الفريق.
  *  الإحصائيات تسجلها الألعاب عبر ctx.stat(playerId, key, value).
  */
+const TITLES = require('./titles.config');
+
 module.exports = {
   /* ───────── الخادم ───────── */
   server: {
@@ -54,33 +56,8 @@ module.exports = {
     maxNameLength: 18,          // أقصى طول لاسم الفريق لما يعدله الهوست
   },
 
-  /* ───────── قاموس الألقاب ─────────
-   * أضف/عدل/احذف أي لقب هنا. كل لقب: label + icon (اسم أيقونة SVG من icons.js) + color + desc + criterion.
-   * ‏criterion هنا هو المعيار «المبدئي» (التراكمي عبر الألعاب)؛ وكل لعبة تستطيع
-   * تحديد معيارها الخاص في ملف rules الخاص بها (titles.round / titles.game).
-   */
-  titles: {
-    dictionary: {
-      nakba:   { label: 'النكبة',  icon: 'flame', color: '#B0232F', desc: 'أقل واحد نقاط بفريقه',
-                 criterion: { stat: 'points', mode: 'min' } },
-      fashqa:  { label: 'الفشقة',  icon: 'bolt', color: '#1F5F8B', desc: 'أسرع واحد يجاوب بفريقه',
-                 criterion: { stat: 'time', mode: 'minAvg', minCount: 2 } },
-      mhazzim: { label: 'المحزم',  icon: 'target', color: '#2F6B1F', desc: 'ما غلط ولا مرة',
-                 criterion: { stat: 'wrong', mode: 'zero', requires: { stat: 'answers', minSum: 3 } } },
-      theeb:   { label: 'الذيب',   icon: 'paw', color: '#875000', desc: 'أكثر واحد جمع نقاط',
-                 criterion: { stat: 'points', mode: 'max', excludeZero: true } },
-      faghir:  { label: 'الفاغر',  icon: 'gasp', color: '#A32B5C', desc: 'أقل واحد نقاط',
-                 criterion: { stat: 'points', mode: 'min' } },
-      daya3:   { label: 'الضايع',  icon: 'compass', color: '#64418F', desc: 'أقل واحد نقاط',
-                 criterion: { stat: 'points', mode: 'min' } },
-      // مثال لإضافة لقب جديد (أزل التعليق لتجربته):
-      // zaheed: { label: 'الزهيد', icon: 'star', color: '#1F5F8B', desc: 'لقب تجريبي',
-      //           criterion: { stat: 'points', mode: 'min' } },
-    },
-
-    /* الألقاب المبدئية داخل كل فريق (تعرض في اللوبي والشاشة الكبيرة وتتراكم عبر الألعاب) */
-    teamDefaults: ['nakba', 'fashqa', 'mhazzim'],
-  },
+  /* ───────── الألقاب: كلها في titles.config.js ───────── */
+  titles: { dictionary: TITLES.general, teamDefaults: TITLES.lobby },
 
   /* ───────── القواعد العامة للنقاط والربط المستمر ───────── */
   scoring: {

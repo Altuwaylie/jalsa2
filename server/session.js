@@ -203,7 +203,7 @@ class GameSession {
   _defs(scope) {
     const dict = this.platform.titles.dictionary;
     return (this.rules.titles[scope] || [])
-      .filter((t) => dict[t.id] || t.criterion)
+      .filter((t) => dict[t.id])                 // لقب عام انحذف من titles.config.js ينشال من كل الألعاب
       .map((t) => ({ id: t.id, criterion: t.criterion || dict[t.id].criterion }));
   }
 

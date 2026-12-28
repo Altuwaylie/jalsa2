@@ -39,29 +39,9 @@ module.exports = {
     successByClue: [3, 2, 1],                  // نقاط النجاح بحسب عدد التلميحات المعتمدة (الأول/الثاني/ما بعده) — لكل من الملمح والمخمن الصائب
   },
 
-  titles: {
-    round: [
-      { id: 'theeb', criterion: { stat: 'points', mode: 'max', excludeZero: true } },
-      { id: 'daya3', criterion: { stat: 'points', mode: 'min' } },
-    ],
-    game: [
-      { id: 'theeb', criterion: { stat: 'points', mode: 'max', excludeZero: true } },
-      { id: 'daya3', criterion: { stat: 'points', mode: 'min' } },
-    ],
-  },
-
   /* بنك الأسئلة في ملف بيانات مستقل قابل للتوسيع (word / numeric_estimate / convergent) */
   bank: BANK,
   words: BANK.items,
 
-  /* ─── الإنجازات ─── */
-  achievements: [
-    { id: 'snap', label: 'لقطها على الطاير', desc: 'خمن صح في 5 ثواني أو أقل', icon: 'bolt', tone: 'pro', when: 'round', need: [{ stat: 'guessOk', gte: 1 }, { stat: 'time', agg: 'min', lte: 5 }] },
-    { id: 'gold', label: 'كلمة بألف كلمة', desc: 'تلميحه الأول جاب الجواب مرتين', icon: 'crown', tone: 'pro', need: [{ stat: 'oneClue', gte: 2 }] },
-    { id: 'steal', label: 'خطاف الجولات', desc: 'لقط الجواب مرتين بعد ما غلط فريق ثاني', icon: 'magnet', tone: 'pro', need: [{ stat: 'steal', gte: 2 }] },
-    { id: 'brain', label: 'مخ الفريق', desc: 'خمن صح 3 مرات في لعبة وحدة', icon: 'bulb', tone: 'pro', need: [{ stat: 'guessOk', gte: 3 }] },
-    { id: 'mute', label: 'لسانه انربط', desc: 'خلص وقته مرتين بدون ما يلمح', icon: 'volume-off', tone: 'oops', need: [{ stat: 'clueTimeout', gte: 2 }] },
-    { id: 'refused', label: 'مرفوض رسمي', desc: 'الهوست رفض له 3 تلميحات', icon: 'x-circle', tone: 'oops', need: [{ stat: 'clueRejected', gte: 3 }] },
-    { id: 'luck', label: 'يخمن بالبركة', desc: 'ضيع على فريقه 3 تخمينات', icon: 'dice', tone: 'oops', need: [{ stat: 'guessWrong', gte: 3 }] },
-  ],
+  /* الألقاب العامة والخاصة لهذي اللعبة في config/titles.config.js */
 };

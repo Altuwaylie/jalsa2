@@ -36,7 +36,7 @@ node server/index.js        # يتطلب Node 18+ — بدون npm install (لا
 - **البنوك:** `ratibha.words.json`، `itrahh.pairs.json`، `kammilha.bank.json`، `questions_elqotha.json`، وكلها فوق 100 عنصر.
 - **إعلان قبل الجولة:** أي لعبة تقدر ترجع من `createInstance` دالة اختيارية `notice(n)` = `{ icon, kicker, title, text }` فتعرضها المنصة لحالها قبل الجولة (`flow.noticeFactor`). «جرهم» تستخدمها للعقوبات، والعقوبات تنسحب من كيس مخلوط بدون تكرار.
 - **إلقطها:** أول جولة يبدا فريق عشوائي، وبعدها كل جولة يبدا الفريق اللي بعده بالدور. **جرهم:** المجرمين دايم 2 (`criminalCount` في `jurhum.rules.js`).
-- **الإنجازات:** `achievements` في `<name>.rules.js`، والشروط مشروحة في `server/achievements.js`.
+- **الألقاب كلها في ملف واحد:** `config/titles.config.js`: العامة فوق، وتحتها ألقاب كل لعبة مع شرح كل شرط. لعبة جديدة بدون قسم هناك تاخذ الألقاب العامة تلقائيا، وتقدر تعرف ألقابها في `rules.achievements` (الشروط في `server/achievements.js`).
 - `GAME_CONTRACT.md` والاختبارات القديمة ما تغيرت، والاختبارات الجديدة `test/redesign.test.js` و`test/simulate3.js`.
 
 - شارة اللقب مؤقتة في لوحة النتائج فقط (`display.titleBadgeSeconds` في `platform.config.js`).

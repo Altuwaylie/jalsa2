@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { publicDefs } = require('./achievements');
+const TITLES = require('../config/titles.config');
 
 const GAMES_DIR = path.join(__dirname, '..', 'games');
 const registry = new Map();
@@ -21,6 +22,23 @@ function validate(mod, file) {
   if (!r.titles || !Array.isArray(r.titles.round) || !Array.isArray(r.titles.game)) err('rules.titles.round و rules.titles.game مصفوفتان مطلوبتان');
 }
 
+/** يربط ألقاب اللعبة من config/titles.config.js. لعبة ما لها قسم هناك: ألقابها من ملفها، والعامة الافتراضية لو ما عرفت شي */
+function applyTitles(mod) {
+  if (!mod || !mod.rules) return;
+  const c = TITLES.games[mod.id];
+  if (c && c.general) mod.rules.titles = c.general;
+  else if (!mod.rules.titles) mod.rules.titles = TITLES.newGameGeneral;
+  if (c && c.special) mod.rules.achievements = c.special;
+  const seen = new Set();
+  mod.rules.achievements = (mod.rules.achievements || []).filter((a) => {          // لقب ناقص ما يوقف الموقع: نتجاهله وننبه
+    const bad = !a || !a.id ? 'بدون id' : seen.has(a.id) ? 'id مكرر' : !a.label || !a.desc ? 'ناقصه label أو desc' : !Array.isArray(a.need) || !a.need.length ? 'ناقصه need' : null;
+    if (bad) console.warn(`[الألقاب] ${mod.name}: تجاهلنا لقب «${(a && (a.label || a.id)) || '؟'}» لأنه ${bad}`);
+    else seen.add(a.id);
+    return !bad;
+  });
+  if (!mod.rules.achievements.length) console.warn(`[الألقاب] ${mod.name}: ما لها ألقاب خاصة. ضفها في config/titles.config.js أو في ملف اللعبة`);
+}
+
 function load() {
   registry.clear();
   for (const d of fs.readdirSync(GAMES_DIR, { withFileTypes: true })) {
@@ -29,6 +47,7 @@ function load() {
       if (!f.endsWith('.game.js')) continue;
       const file = path.join(GAMES_DIR, d.name, f);
       const mod = require(file);
+      applyTitles(mod);
       validate(mod, `${d.name}/${f}`);
       mod.dir = d.name;
       registry.set(mod.id, mod);
@@ -52,4 +71,4 @@ function achievements() {
   return out;
 }
 
-module.exports = { load, list, achievements, get: (id) => registry.get(id), validate };
+module.exports = { load, list, achievements, applyTitles, get: (id) => registry.get(id), validate };

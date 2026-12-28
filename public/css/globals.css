@@ -660,6 +660,9 @@ body.tv .pick-teams{grid-template-columns:repeat(var(--n),1fr);gap:1.4vw}
 .pod .pod-faces:has(>:nth-child(2)) .avatar{--sz:calc(var(--u)*2.4)}
 .pod-crown{color:var(--c-gold);animation:crownIn .7s calc(var(--at) + .55s - var(--el)) var(--m-spring) both}
 .pod-crown .ic{width:calc(var(--u)*1.9);height:calc(var(--u)*1.9);display:block}
+.pod-rest{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:min(1100px,100%)}
+.pod-rest span{display:inline-flex;align-items:center;gap:.4em;padding:.2em .8em .2em .4em;border-radius:99px;background:var(--c-surface);color:var(--c-text);font-size:clamp(16px,1.5vw,30px);font-weight:700}
+.pod-rest b{min-width:1.3em;text-align:center;color:var(--c-text-muted)}
 .pod-hide{position:absolute;bottom:0;inset-inline:0;display:grid;justify-items:center;animation:podOut .2s calc(var(--at) - var(--el)) ease both}
 .pod--1 .pod-hide{bottom:min(22vh,280px)}.pod--2 .pod-hide{bottom:min(17vh,210px)}.pod--3 .pod-hide{bottom:min(14vh,170px)}
 .pod-hide span{display:grid;place-items:center;width:calc(var(--u)*3.4);height:calc(var(--u)*3.4);margin-bottom:.5em;border-radius:50%;border:4px dashed var(--c-gold);font-size:1em;font-weight:700}

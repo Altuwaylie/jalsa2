@@ -69,8 +69,11 @@
 
   /* ───────── 3) منصة التتويج: الثالث ثم الثاني ثم البطل ───────── */
   function podium(t, r) {
-    const pts = t.final.playerPoints, vals = Object.values(pts), place = (v) => 1 + vals.filter((x) => x > v).length;
-    const at = (n) => r.players.filter((p) => pts[p.id] > 0 && place(pts[p.id]) === n);
+    // المراكز بدون فجوات: لو تعادل اثنين على الثاني، اللي بعدهم ثالث. واللي نقاطه صفر يطلع عادي، إلا لو كانوا كثير فيروحون للقائمة تحت
+    const pts = t.final.playerPoints, all = r.players.filter((p) => pts[p.id] !== undefined).sort((a, b) => pts[b.id] - pts[a.id]);
+    const levels = [...new Set(all.map((p) => pts[p.id]))], place = (p) => 1 + levels.indexOf(pts[p.id]);
+    const at = (n) => { const g = all.filter((p) => place(p) === n); return g.length > 3 && !(pts[g[0].id] > 0) ? [] : g; };
+    const rest = all.filter((p) => ![1, 2, 3].some((n) => at(n).includes(p)));
     const ms = t.final.podium, k = ms / 14000, T = { 3: 1.8 * k, 2: 4.2 * k, 1: 7.8 * k };
     const word = { 1: 'البطل', 2: 'الثاني', 3: 'الثالث' };
     const col = (n) => {
@@ -88,7 +91,8 @@
       h('div', { class: 'pod-light', vars: A(T[1].toFixed(2)) }),
       h('div', { class: 'jshow-scene' },
         h('div', { class: 'pod-title' }, h('span', { class: 'st-up', vars: A(0.4) }, 'مين البطل؟'), h('span', { class: 'st-slam', vars: A((T[1] + 0.25).toFixed(2)) }, at(1).length > 1 ? 'أبطال الجولة!' : 'بطل الجولة!')),
-        h('div', { class: 'pods' }, col(2), col(1), col(3))),
+        h('div', { class: 'pods' }, col(2), col(1), col(3)),
+        rest.length ? h('div', { class: 'pod-rest st-up', vars: A((T[1] + 1.8).toFixed(2)) }, rest.map((p) => h('span', null, h('b', null, place(p)), J.avatar(p, 'sm', true), p.name))) : null),
     ], [[0, 'whoosh'], [0.5, 'drum'], ...has(3, () => { boom(); J.sfx.play('correct'); }), ...has(2, () => { boom(); J.sfx.play('correct'); }), [T[1] - 2.6, 'drum'], [T[1], () => { boom(); J.sfx.play('fanfare'); J.sfx.play('cheer'); J.fx.confetti(260, 1.2); }], [T[1] + 1.6, () => J.fx.confetti(180, 1.1)], [T[1] + 3.2, () => J.fx.confetti(140, 1)]], stop);
   }
 

@@ -97,7 +97,7 @@
     let rank = 0, last = null;
     return h('ol', { class: 'rank' + (list.length > (cells.length ? 4 : 6) ? ' rank--many' : ''), vars: { '--rows': Math.ceil(list.length / 2) } }, list.map((p, i) => {
       const pts = fin.playerPoints[p.id], t = J.team(p.teamId);
-      if (pts !== last) { rank = i + 1; last = pts; }
+      if (pts !== last) { rank += 1; last = pts; }               // بدون فجوات: 1، 2، 2، 3
       const old = { ...p, career: (p.career || []).filter((id) => !steps.some((s) => s.kind === 'career' && s.id === id && s.pids.includes(p.id) && J.now() < s.land)) };
       const chips = [...(titles[p.id] || []).map((id) => J.titleChip(id)), ...steps.filter((s) => s.kind === 'special' && s.pids.includes(p.id)).map((s) => {
         const el = J.achChip(s.key);

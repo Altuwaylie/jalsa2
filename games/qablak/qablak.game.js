@@ -76,8 +76,10 @@ module.exports = {
     }
 
     return {
-      startRound() {
-        const item = ctx.takeItems(R.items, 1, (x) => x.q)[0];
+      startRound(n = 1) {
+        // سؤالين سهلين ثم واحد صعب. نختار من النوع، والباقي يبقى لجولات ثانية
+        const hard = n % R.hardEvery === 0, pool = R.items.filter((x) => (x.level !== 'easy') === hard);
+        const item = ctx.takeItems(pool.length ? pool : R.items, 1, (x) => x.q)[0];
         const options = shuffled([item.answer, ...item.wrong]).map((text, i) => ({ id: 'o' + (i + 1), text }));
         S = {
           stage: 'look', q: item.q, category: item.category, options, right: options.find((o) => o.text === item.answer).id,

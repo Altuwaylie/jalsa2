@@ -9,6 +9,11 @@ T('البنك: 100 سؤال أو أكثر، 5 أجوبة مختلفة، والج
   assert.ok(R.items.length >= 100); assert.strictEqual(new Set(R.items.map((x) => x.q)).size, R.items.length);
   for (const x of R.items) { assert.strictEqual(new Set([x.answer, ...x.wrong]).size, 5, x.q); assert.ok(!` ${x.q} `.includes(` ${x.answer} `), x.q); }
 });
+T('سؤالين سهلين ثم واحد صعب', () => {
+  const h = makeCtx(mod, ['a', 'b'], { pick: (l) => [l[0]] }), hard = [];
+  for (let n = 1; n <= 8; n++) { h.go(n); h.fire('last'); const q = h.inst.view('tv').q; if (R.items.find((x) => x.q === q).level !== 'easy') hard.push(n); }
+  assert.deepStrictEqual(hard, [3, 6]); assert.ok(R.items.filter((x) => x.level === 'easy').length >= 100);
+});
 T('الأجوبة تطلع أول، والسؤال والجواب الصح ما ينرسلون قبل وقتهم', () => {
   const h = mk(); for (const v of [h.v(), h.v('a'), h.inst.view('host')]) { assert.strictEqual(v.stage, 'look'); assert.strictEqual(v.options.length, 5); assert.ok(!('q' in v) && !('right' in v)); }
   h.fire('last'); assert.strictEqual(h.v().stage, 'ask'); assert.ok(h.v().q && !('right' in h.v('a')));

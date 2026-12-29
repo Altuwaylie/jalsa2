@@ -7,6 +7,7 @@ const BANK = require('./qablak.bank.json');
 module.exports = {
   gameName: 'قبلك',
   rounds: 8,
+  hardEvery: 3,              // كل ثالث سؤال صعب، والباقي سهل
   minPlayers: 2,
   gameWeight: 1,
 

@@ -1,4 +1,4 @@
-/** إعلان اللقب النادر: بطلب صاحبه فقط، ومرة وحدة، وما يقبل لقب ما جابه الحين */
+/** إعلان اللقب النادر: بموافقة صاحبه فقط، ومرة وحدة، وما يقبل لقب ما جابه الحين */
 const assert = require('assert');
 const { server, rooms } = require('../server/index');
 let n = 0, total = 0;
@@ -12,13 +12,15 @@ async function main() {
   const p = await open({ t: 'player:join', code, name: 'سالم', career: { s: { games: 149 }, e: { sultan: 5 }, cur: 0, day: 1 } });
   const q = await open({ t: 'player:join', code, name: 'نوف' }); await open({ t: 'player:join', code, name: 'فهد' });
   await test('قبل اللعبة: ما ينقبل لقب، ولا لقب قديم من الجهاز', async () => { await p.say({ t: 'p:boast', id: 'omda' }); await p.say({ t: 'p:boast', id: 'sultan' }); assert.deepStrictEqual(await list(), []); });
-  room.setTeamCount(1); room.startGame('ratibha'); room.session.award(p.got.welcome.playerId, 50); room.session._finalize(); await wait();
-  await test('ما ينرسل شي لحاله', async () => assert.deepStrictEqual(await list(), []));
-  await test('غيره ما يقدر يعلنه', async () => { await q.say({ t: 'p:boast', id: 'omda' }); assert.deepStrictEqual(await list(), []); });
-  await test('صاحبه يعلنه مرة وحدة، بالاسم واللقب بس', async () => {
+  const id = require('../server/registry').get('ratibha').rules.achievements[0].id, key = 'ratibha:' + id;
+  room.setTeamCount(1); room.startGame('ratibha'); room.session.award(p.got.welcome.playerId, 50); room.session.specials.set(id, [q.got.welcome.playerId]); room.session._finalize(); await wait();
+  await test('ما ينرسل شي بدون موافقة', async () => assert.deepStrictEqual(await list(), []));
+  await test('غيره ما يقدر ينشره', async () => { await q.say({ t: 'p:boast', id: 'omda' }); await p.say({ t: 'p:boast', id: key }); assert.deepStrictEqual(await list(), []); });
+  await test('صاحبه يوافق مرة وحدة، بالاسم واللقب بس', async () => {
     await p.say({ t: 'p:boast', id: 'omda' }); assert.ok(/انرسل!/.test(p.got.toast.msg)); await p.say({ t: 'p:boast', id: 'omda' });
     const l = await list(); assert.strictEqual(l.length, 1); assert.strictEqual(l[0].name, 'سالم'); assert.strictEqual(l[0].title, 'عمدة الجلسات'); assert.deepStrictEqual(Object.keys(l[0]).sort(), ['at', 'id', 'name', 'title']);
   });
+  await test('اللقب المميز ينتشر بعد، حتى لو رجعوا للانتظار', async () => { room.endGame(); await q.say({ t: 'p:boast', id: key }); const l = await list(); assert.strictEqual(l.length, 2); assert.strictEqual(l[1].name, 'نوف'); });
   console.log(`${process.exitCode ? '❌' : '✅'} إعلان اللقب: ${n}/${total}`); process.exit();
 }
 main();

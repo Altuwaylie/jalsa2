@@ -112,7 +112,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-cache' });
     res.end(JSON.stringify(registry.list())); return;
   }
-  if (url === '/api/titles') {                                       // ألقاب نادرة أصحابها طلبوا إعلانها في ديسكورد
+  if (url === '/api/titles') {                                       // ألقاب نادرة أصحابها وافقوا على نشرها في ديسكورد
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(recent()));
     return;

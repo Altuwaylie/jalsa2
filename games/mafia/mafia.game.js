@@ -184,7 +184,7 @@ module.exports = {
       log('ballot', `طلعوا ${name(out)} بالتصويت`);
       kill(out, 'vote');
       const r = G.role.get(out);
-      if (r === 'ahbal') { ctx.stat(out, 'fool', 1); bonus(out, R.points.fool); S.verdict.fool = true; log('gasp', `${name(out)} هو الأهبل، وهذا اللي يبيه!`); }
+      if (r === 'ahbal') { ctx.stat(out, 'fool', 1); bonus(out, R.points.fool); S.verdict.fool = true; log('gasp', `${name(out)} هو الأهبل، وهذا اللي يبيه!`, !G.reveal); }
       if (r === 'thar' && !checkOver() && online(out)) { ctx.cue('warn', { to: 'all' }); return phase('revenge', R.revengeSeconds, close); }
       return close();
     }
@@ -228,7 +228,7 @@ module.exports = {
     return {
       startRound(n) {
         S = { n, stage: 'setup', acts: new Map(), votes: new Map(), h: null, endsAt: null };
-        if (!G) { if (!cfg) cfg = { mafia: R.mafiaCount(headcount()), on: new Set(['doctor', 'shayeb']), reveal: true }; return; }
+        if (!G) { if (!cfg) cfg = { mafia: R.mafiaCount(headcount()), on: new Set(['doctor', 'shayeb']), reveal: false }; return; }
         night();
       },
 
@@ -292,7 +292,7 @@ module.exports = {
           progress: need.map((id) => ({ id, done: st === 'deal' ? S.seen.has(id) : st === 'night' ? acted(id) : S.votes.has(id) })),
           dawn: S.dawn || null, avenger: st === 'revenge' ? S.verdict.out : null,
         });
-        if ((st === 'reveal' || st === 'revenge') && S.verdict) v.verdict = S.verdict;
+        if ((st === 'reveal' || st === 'revenge') && S.verdict) v.verdict = { ...S.verdict, fool: !!S.verdict.fool && (G.reveal || !!G.over) };     // الأهبل ما ينفضح لين تخلص اللعبة
         if (G.over) v.over = { win: G.over.win, roles: G.roster.map((id) => ({ id, role: G.role.get(id), alive: G.alive.has(id) })) };
         if (role === 'player' && G.roster.includes(pid)) {
           const live = G.alive.has(pid), r = G.role.get(pid), a = S.acts.get(pid) || {}, m = isM(pid);

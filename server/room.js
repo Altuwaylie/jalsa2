@@ -494,10 +494,10 @@ class Room {
         p.avatar = this._autoAvatar(p.avatar);                          // دايم تلقائي: اللاعب يطلب شكل جديد فقط
         break;
       case 'p:team': this.joinTeam(p, String(msg.teamId)); break;
-      case 'p:ready': if (this.session) this.session.markReady(p.id); break;
-      case 'p:boast':                                                    // إعلان لقبه النادر في ديسكورد، بطلبه هو
-        try { boast(p, String(msg.id)); this.toast(p.id, 'انرسل! بيطلع في ديسكورد جلسة'); } catch (e) { this.toast(p.id, e.message, 'warn'); }
+      case 'p:boast':                                                    // وافق ننشر لقبه في ديسكورد
+        try { boast(p, String(msg.id)); this.toast(p.id, 'انرسل! بينشره البوت في ديسكورد جلسة'); } catch (e) { this.toast(p.id, e.message, 'warn'); }
         return;
+      case 'p:ready': if (this.session) this.session.markReady(p.id); break;
       case 'p:act':
         if (this.session) this.session.onAction(p.id, msg.type, msg.data);
         return;

@@ -82,6 +82,7 @@ class Tour {
     const defs = sorted[0] > 0 ? TITLES.tour.filter((d) => n >= (d.minGames || 0)) : [], by = {};
     for (const { pid, id } of evaluate(defs, 'game', pids, L)) { (by[id] = by[id] || []).push(pid); this.room.addAchievement(pid, `tour:${id}`); }
     const specials = defs.filter((d) => by[d.id]).sort((a, b) => (a.tone === 'pro') - (b.tone === 'pro')).map((d) => ({ key: `tour:${d.id}`, pids: by[d.id] }));
+    for (const x of specials) for (const pid of x.pids) earn(this.room.players.get(pid), [x.key]);
     const fresh = {};
     if (n >= 3 && pids.length >= career.minPlayers() && sorted[0] > 0) {
       for (const pid of pids) {

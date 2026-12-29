@@ -1,10 +1,11 @@
 /**
- * إعلان اللقب النادر في ديسكورد: ما ينرسل شي إلا إذا صاحب اللقب نفسه ضغط الزر في جهازه.
+ * إعلان اللقب المميز أو الثابت في ديسكورد: ما ينرسل شي إلا إذا صاحب اللقب نفسه وافق في جهازه.
  * الخادم يحط الاسم واللقب في قائمة قصيرة (/api/titles) وينبه صفحة جلسة، وهي تقراها والبوت ينشر.
  * كذا ما نحتاج كلمة سر بين الموقعين: صفحة جلسة ما تصدق إلا اللي تقراه من هنا.
  */
 const platform = require('../config/platform.config');
 const career = require('./career');
+const registry = require('./registry');
 const { uid } = require('./util');
 
 const KEEP = 2 * 3600000, MAX = 30;
@@ -14,7 +15,7 @@ const recent = () => (list = list.filter((x) => Date.now() - x.at < KEEP));
 /** ألقاب أخذها اللاعب الحين في هذي الجلسة (مو اللي جاية من جهازه) */
 function earn(p, ids) { for (const id of ids) (p.fresh = p.fresh || new Map()).set(id, false); }
 function boast(p, id) {
-  const d = career.defs().find((x) => x.id === id);
+  const d = career.defs().find((x) => x.id === id) || registry.achievements()[id] || require('./tour').publicTitles()[id];     // ثابت، أو مميز من لعبة، أو من الجولة
   if (!d || !p.fresh || !p.fresh.has(id)) throw new Error('هذا اللقب ما جبته في هذي الجلسة');
   if (p.fresh.get(id)) throw new Error('لقبك انرسل من قبل');
   if (recent().length >= MAX) throw new Error('الإعلانات كثيرة الحين، جرب بعد شوي');

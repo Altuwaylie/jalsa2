@@ -113,22 +113,44 @@
     }));
   };
 
-  /* ───────── إعلان اللقب النادر في ديسكورد: في جهاز صاحبه بس، وبعد ما يخلص عرض اللقب ───────── */
-  const sent = new Set();
-  ui.boast = (fin, mine) => {
-    const steps = J.cfg.boast ? plan(fin).filter((s) => s.kind === 'career' && s.pids.includes(mine) && def(s.id)) : [];
-    if (!steps.length) return null;
-    const box = h('div', { class: 'stack-sm' });
-    for (const s of steps) {
-      const d = def(s.id), key = fin.at + s.id, name = J.player(mine).name;
-      const paint = (b) => { const on = sent.has(key); b.disabled = on; b.textContent = ''; b.append(J.icon(on ? 'check' : 'sparkles'), on ? 'انرسل' : 'أعلنه في ديسكورد'); };
-      const btn = h('button', { type: 'button', class: 'btn btn--primary btn--block', onclick: () => { sent.add(key); paint(btn); J.sfx.play('tap'); J.send({ t: 'p:boast', id: s.id }); } });
-      paint(btn);
-      const card = h('div', { class: 'card stack-sm center hidden boast' }, h('div', { class: 'h2' }, `لقبك النادر: ${d.label}`), h('div', { class: 'muted' }, `لو أعلنته، يشوف كل اللي في ديسكورد جلسة اسمك «${name}» ولقبك.`), btn);
-      setTimeout(() => card.classList.remove('hidden'), Math.max(0, s.land + 300 - J.now()));
-      box.append(card);
-    }
-    return box;
+  /* ───────── «ننشر لقبك في ديسكورد؟»: سؤال يطلع مع اللقب في جهاز صاحبه بس.
+     ما ينتشر شي بدون موافقته، والبوت هو اللي ينشر، فما يحتاج حساب ديسكورد.
+     لو بدت لعبة قبل ما يرد، ينتظره السؤال لين تخلص ───────── */
+  ui.boastAsk = () => {
+    const KEY_ASK = 'jalsa.asked', queue = [];                 // [{ key, id, label, at }]
+    const asked = new Set((() => { try { return JSON.parse(sessionStorage.getItem(KEY_ASK)) || []; } catch (e) { return []; } })());
+    let free = false, timer = null, up = null;
+    const drop = () => { if (up) { up.el.remove(); up = null; } };
+    const answer = (x, yes) => {
+      queue.splice(queue.indexOf(x), 1); asked.add(x.key);
+      try { sessionStorage.setItem(KEY_ASK, JSON.stringify([...asked])); } catch (e) { /* عادي */ }
+      J.sfx.play('tap'); if (yes) J.send({ t: 'p:boast', id: x.id });
+      drop(); paint();
+    };
+    const paint = () => {
+      clearTimeout(timer);
+      if (!free || !queue.length) return drop();
+      const x = queue[0], wait = x.at - J.now();
+      if (wait > 0) { drop(); timer = setTimeout(paint, wait + 30); return; }
+      if (up && up.x === x) return;
+      drop();
+      const el = h('div', { class: 'card stack-sm boast-ask', role: 'dialog', 'aria-label': 'نشر اللقب في ديسكورد' },
+        h('div', { class: 'h2 center' }, 'ننشر لقبك في ديسكورد؟'), h('div', { class: 'muted center' }, `ينزل اسمك ولقب «${x.label}» عند جلسة، وما تحتاج حساب`),
+        h('div', { class: 'boast-btns' }, h('button', { type: 'button', class: 'btn btn--primary', onclick: () => answer(x, true) }, J.icon('check'), 'إيه، انشروه'),
+          h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => answer(x, false) }, 'لا')));
+      up = { x, el }; document.body.append(el);
+    };
+    return { sync(state, me) {
+      const g = state.game, t = state.room.tour;
+      free = !!J.cfg.boast && (!g || g.stage === 'final');
+      for (const fin of [g && g.stage === 'final' && g.final, t && t.stage === 'done' && t.final]) if (fin) {
+        for (const s of plan(fin)) {
+          const id = s.kind === 'career' ? s.id : s.key, key = fin.at + id, d = s.kind === 'career' ? def(id) : J.cfg.achievements[id];
+          if (d && s.pids.includes(me) && !asked.has(key) && !queue.some((x) => x.key === key)) queue.push({ key, id, label: d.label, at: s.from + 1800 });
+        }
+      }
+      paint();
+    } };
   };
 
   /* ───────── جولة الألعاب ───────── */

@@ -11,7 +11,7 @@ function mk(want, opts = {}) {
   host('mafia', { n: Object.values(want).filter((r) => ROLES.find((x) => x.id === r).team === 'mafia').length });
   const on = v().setup.on, need = Object.values(want).filter((r) => r !== 'mafia' && r !== 'citizen');
   [...on].filter((r) => !need.includes(r)).forEach((id) => host('role', { id })); need.filter((r) => !on.includes(r)).forEach((id) => host('role', { id }));
-  if (opts.reveal === false) host('reveal', { on: false });
+  if (opts.reveal !== false) host('reveal', { on: true });
   assert.strictEqual(v().setup.error, null, v().setup.error); host('deal');
   // نوزع الأدوار المطلوبة بتبديل الأسماء: نطلع مين أخذ كل دور
   const got = Object.fromEntries(ids.map((p) => [p, v(p).me.role])), who = {}, left = new Set(ids);
@@ -39,7 +39,12 @@ T('الليل: القتل، والدكتور ينقذ وما يكررها، وا
   assert.strictEqual(g.tv().stage, 'dawn'); assert.ok(g.tv().dawn.failed); assert.strictEqual(g.stat('b', 'saved'), 1); assert.deepStrictEqual(g.st.awards, {}, 'ما فيه نقاط تكشف الدكتور قبل النهاية'); assert.ok(/مافيا!/.test(g.v('c').me.notes[0].text)); assert.strictEqual(g.v('d').me.notes.length, 0);
   g.next(); g.next(); g.next(); assert.strictEqual(g.tv().stage, 'reveal'); g.h.go(2); assert.ok(!g.v('b').me.power.ids.includes(g.id.d)); g.kill('a', 'd'); g.power('b', 'd'); g.next(); assert.deepStrictEqual(g.tv().dawn.out, [g.id.d]); assert.strictEqual(g.tv().dead[0].how, 'night'); assert.strictEqual(g.tv().dead[0].role, 'citizen');
 });
-T('إخفاء دور اللي يطلع لو الهوست طفاها', () => { const g = mk(base, { reveal: false }); g.kill('a', 'd'); g.next(); assert.strictEqual(g.tv().dead[0].role, null); });
+T('دور اللي يطلع مخفي من الأساس لين تخلص اللعبة، حتى الأهبل', () => {
+  const g = mk(base, { reveal: false }); g.kill('a', 'd'); g.next(); assert.strictEqual(g.tv().dead[0].role, null);
+  const k = mk({ a: 'mafia', b: 'ahbal', c: 'citizen', d: 'citizen', e: 'citizen', f: 'citizen' }, { reveal: false }); k.next(); k.next(); k.next(); ['a', 'c', 'd', 'e'].forEach((x) => k.vote(x, 'b')); k.next();
+  for (const x of [k.tv(), k.v('c'), k.hv()]) { assert.strictEqual(x.verdict.fool, false); assert.strictEqual(x.dead[0].role, null); assert.ok(!JSON.stringify(x.log || []).includes('الأهبل')); }
+  assert.strictEqual(k.stat('b', 'fool'), 1);
+});
 T('الزعيم والمحامي يخدعون الشايب، والقهوجي يعطل', () => {
   const g = mk({ a: 'zaeem', b: 'lawyer', c: 'shayeb', d: 'qahwaji', e: 'citizen', f: 'citizen', g: 'mafia' }); g.power('c', 'a'); g.next(); assert.ok(/مو مافيا/.test(g.v('c').me.notes[0].text));
   g.next(); g.next(); g.next(); g.h.go(2); g.power('b', 'g'); g.power('c', 'g'); g.next(); assert.ok(/مو مافيا/.test(g.v('c').me.notes[1].text));

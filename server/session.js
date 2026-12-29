@@ -307,6 +307,7 @@ class GameSession {
     const here = (id) => this.room.players.has(id);
     const specials = [...this.specials].map(([id, pids]) => ({ id, key: `${this.mod.id}:${id}`, pids: pids.filter(here) })).filter((x) => x.pids.length)
       .sort((a, b) => tone(a.id) - tone(b.id)).map(({ key, pids }) => ({ key, pids }));
+    for (const x of specials) for (const pid of x.pids) earn(this.room.players.get(pid), [x.key]);
     this.final = { at: Date.now(), titles, teamPoints, playerPoints, winners, achievements, specials, career: this._career(playerPoints, winners, specials) };
     if (this.room.tour) this.room.tour.collect(this.mod.id, playerPoints, this.sides(playerPoints));
     this.room.cue('fanfare', { to: 'all' });

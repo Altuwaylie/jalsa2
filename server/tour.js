@@ -7,6 +7,7 @@
  */
 const registry = require('./registry');
 const career = require('./career');
+const { earn } = require('./boast');
 const { Ledger } = require('./ledger');
 const { evaluate } = require('./achievements');
 const TITLES = require('../config/titles.config');
@@ -86,7 +87,9 @@ class Tour {
       for (const pid of pids) {
         if (!perGame.some((g) => pid in g.p)) continue;
         const p = this.room.players.get(pid);
-        for (const id of career.recordTour(p.career, rank[pid] === 1)) (fresh[id] = fresh[id] || []).push(pid);
+        const got = career.recordTour(p.career, rank[pid] === 1);
+        earn(p, got);
+        for (const id of got) (fresh[id] = fresh[id] || []).push(pid);
         this.room.sendCareer(p);
       }
     }

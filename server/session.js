@@ -9,6 +9,7 @@
 const { Ledger, computeTitles } = require('./ledger');
 const { evaluate } = require('./achievements');
 const career = require('./career');
+const { earn } = require('./boast');
 const { shuffle, plain } = require('./util');
 
 const REQUIRED_INSTANCE = ['startRound', 'onAction', 'view', 'forceEnd'];
@@ -336,6 +337,7 @@ class GameSession {
       const won = this.mod.needsTeams ? winners.length === 1 && winners[0] === p.teamId : sides ? sides[pid] > 0 : top > 0 && points[pid] === top;
       const n = (t) => specials.filter((x) => x.pids.includes(pid) && this.rules.achievements.find((a) => `${this.mod.id}:${a.id}` === x.key).tone === t).length;
       const fresh = career.record(p.career, { gameId: this.mod.id, won, pro: n('pro'), oops: n('oops'), stat: (k) => this.gameLedger.get(pid, k).sum });
+      earn(p, fresh);
       for (const id of fresh) (out[id] = out[id] || []).push(pid);
       this.room.sendCareer(p);
     }

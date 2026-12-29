@@ -147,7 +147,7 @@
       return;
     }
     if (g.stage === 'final') {
-      J.mountKeyed(body, `final:${g.id}`, () => { body.append(h('div', { class: 'card' }, J.ui.final(g.final, g, myId))); return () => {}; }, ctx);
+      J.mountKeyed(body, `final:${g.id}`, () => { body.append(J.ui.boast(g.final, myId) || '', h('div', { class: 'card' }, J.ui.final(g.final, g, myId))); return () => {}; }, ctx);
       return;
     }
     if (g.stage === 'play') {
@@ -173,7 +173,7 @@
     coach.sync(state, myId);
     const r = state.room;
     if (!state.game && r.pick) J.mountKeyed(body, 'pick:' + JSON.stringify([r.players.map((p) => [p.id, p.name, p.teamId, p.avatar]), r.teams, r.pick]), () => { body.append(h('div', { class: 'card' }, J.ui.pickBoard(r, myId))); }, {});
-    else if (!state.game && r.tour) J.mountKeyed(body, J.ui.tourKey(r), () => { body.append(h('div', { class: 'card' }, J.ui.tour(r.tour, myId))); }, {});
+    else if (!state.game && r.tour) J.mountKeyed(body, J.ui.tourKey(r), () => { body.append((r.tour.stage === 'done' && J.ui.boast(r.tour.final, myId)) || '', h('div', { class: 'card' }, J.ui.tour(r.tour, myId))); }, {});
     else if (!state.game) renderLobby(state); else renderGame(state);
   }
 

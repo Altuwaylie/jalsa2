@@ -93,6 +93,11 @@ module.exports = {
     maxPending: 12,             // أقصى طلبات معلقة عند الهوست في نفس الوقت
   },
 
+  /* ───────── ديسكورد ───────── */
+  discord: {
+    announceUrl: 'https://jalsa.maiass511.workers.dev/api/titles',   // صفحة جلسة اللي فيها البوت. '' = بدون زر «أعلنه في ديسكورد»
+  },
+
   /* ───────── العرض ───────── */
   display: {
     showNumericScores: false,   // اللوحة الحية تعرض الألقاب فقط بدل الأرقام

@@ -4,6 +4,7 @@ const { GameSession } = require('./session');
 const { Tour, valid } = require('./tour');
 const { Ledger, computeTitles } = require('./ledger');
 const career = require('./career');
+const { boast } = require('./boast');
 const { shuffle, uid, cleanText, normalizeAr } = require('./util');
 
 class Room {
@@ -494,6 +495,9 @@ class Room {
         break;
       case 'p:team': this.joinTeam(p, String(msg.teamId)); break;
       case 'p:ready': if (this.session) this.session.markReady(p.id); break;
+      case 'p:boast':                                                    // إعلان لقبه النادر في ديسكورد، بطلبه هو
+        try { boast(p, String(msg.id)); this.toast(p.id, 'انرسل! بيطلع في ديسكورد جلسة'); } catch (e) { this.toast(p.id, e.message, 'warn'); }
+        return;
       case 'p:act':
         if (this.session) this.session.onAction(p.id, msg.type, msg.data);
         return;

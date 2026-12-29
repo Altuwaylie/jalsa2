@@ -14,6 +14,7 @@ const registry = require('./registry');
 const { attach } = require('./ws-lite');
 const { Room } = require('./room');
 const career = require('./career');
+const { recent } = require('./boast');
 const tour = require('./tour');
 const { uid } = require('./util');
 
@@ -111,6 +112,11 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-cache' });
     res.end(JSON.stringify(registry.list())); return;
   }
+  if (url === '/api/titles') {                                       // ألقاب نادرة أصحابها طلبوا إعلانها في ديسكورد
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(recent()));
+    return;
+  }
   if (url === '/config/theme.config.js') return sendFile(req, res, path.join(ROOT, 'config', 'theme.config.js'));
 
   // سكربتات واجهة الألعاب فقط (*.client.js) — ملفات المعايير والأجوبة لا تقدم أبدا
@@ -140,7 +146,7 @@ function publicCfg() {
   const titles = {};
   for (const [id, t] of Object.entries(platform.titles.dictionary)) titles[id] = { label: t.label, icon: t.icon, color: t.color, desc: t.desc };
   return {
-    brand: theme.brand, titles, achievements: { ...registry.achievements(), ...tour.publicTitles() }, career: career.publicDefs(), careerMin: career.minPlayers(), display: platform.display,
+    brand: theme.brand, titles, achievements: { ...registry.achievements(), ...tour.publicTitles() }, career: career.publicDefs(), careerMin: career.minPlayers(), boast: !!(platform.discord && platform.discord.announceUrl), display: platform.display,
     games: registry.list().map((g) => ({ ...g, client: versioned(g.client, path.join(ROOT, g.client)) })),
     limits: { name: [platform.players.minNameLength, platform.players.maxNameLength], teams: [platform.teams.min, platform.teams.max], teamName: platform.teams.maxNameLength },
   };

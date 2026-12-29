@@ -113,6 +113,24 @@
     }));
   };
 
+  /* ───────── إعلان اللقب النادر في ديسكورد: في جهاز صاحبه بس، وبعد ما يخلص عرض اللقب ───────── */
+  const sent = new Set();
+  ui.boast = (fin, mine) => {
+    const steps = J.cfg.boast ? plan(fin).filter((s) => s.kind === 'career' && s.pids.includes(mine) && def(s.id)) : [];
+    if (!steps.length) return null;
+    const box = h('div', { class: 'stack-sm' });
+    for (const s of steps) {
+      const d = def(s.id), key = fin.at + s.id, name = J.player(mine).name;
+      const paint = (b) => { const on = sent.has(key); b.disabled = on; b.textContent = ''; b.append(J.icon(on ? 'check' : 'sparkles'), on ? 'انرسل' : 'أعلنه في ديسكورد'); };
+      const btn = h('button', { type: 'button', class: 'btn btn--primary btn--block', onclick: () => { sent.add(key); paint(btn); J.sfx.play('tap'); J.send({ t: 'p:boast', id: s.id }); } });
+      paint(btn);
+      const card = h('div', { class: 'card stack-sm center hidden boast' }, h('div', { class: 'h2' }, `لقبك النادر: ${d.label}`), h('div', { class: 'muted' }, `لو أعلنته، يشوف كل اللي في ديسكورد جلسة اسمك «${name}» ولقبك.`), btn);
+      setTimeout(() => card.classList.remove('hidden'), Math.max(0, s.land + 300 - J.now()));
+      box.append(card);
+    }
+    return box;
+  };
+
   /* ───────── جولة الألعاب ───────── */
   const gameInfo = (id) => J.cfg.games.find((g) => g.id === id) || { name: '', icon: 'dice' };
   ui.gameInfo = gameInfo;

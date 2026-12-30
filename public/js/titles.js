@@ -153,10 +153,41 @@
     } };
   };
 
-  /* ───────── غرفة الجلسة الصوتية: زر يدخلك على طول، والرمز احتياط لو ما ظهرت الغرفة ───────── */
-  ui.voiceCard = (v, code) => h('div', { class: 'stack-sm voice' }, h('h3', null, J.icon('mic'), 'حياكم، لكم غرفة خاصة في ديسكورد'),
-    h('a', { class: 'btn btn--primary btn--block', href: v.link, target: '_blank', rel: 'noopener' }, J.icon('mic'), 'ادخل الغرفة الصوتية'),
-    v.help ? h('details', null, h('summary', null, 'ما ظهرت لك الغرفة؟'), h('p', null, h('a', { href: v.help, target: '_blank', rel: 'noopener' }, 'افتح روم «صوت-جلستك»'), ' واضغط الزر الأخضر واكتب الرمز ', h('b', null, code))) : null);
+  /* ───────── غرفة الجلسة الصوتية: سطر صغير مرة وحدة، وبعد الدخول أو الإخفاء تصير أيقونة مايك فوق ───────── */
+  const VK = 'jalsa.voice';
+  let vHid = (() => { try { return sessionStorage.getItem(VK); } catch (e) { return null; } })();
+  const vGo = (v, seat, cls, label, after) => h('a', { class: 'btn btn--primary ' + cls, href: seat ? seat.url : v.link, target: '_blank', rel: 'noopener', onclick: () => { ui.voiceHide(v.link); setTimeout(after, 300); } }, J.icon('mic'), label);
+  ui.voiceHide = (link) => { vHid = link; try { sessionStorage.setItem(VK, link); } catch (e) { /* عادي */ } };
+  ui.voiceHidden = (link) => vHid === link;
+  ui.voiceBar = (v, seat, redraw) => h('div', { class: 'card voice-bar' }, h('b', { class: 'grow' }, 'لكم غرفة صوتية خاصة'), vGo(v, seat, 'btn--sm', 'ادخل', redraw),
+    h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'اخف', onclick: () => { ui.voiceHide(v.link); redraw(); } }, J.icon('x')));
+  /* زر المايك: مربوط = يكتم ويفك. مو مربوط، أو طلع من الغرفة = يفتح لوحة الدخول */
+  ui.voiceButton = (seat, sheet, set) => {
+    const on = seat && seat.linked && !seat.out, off = on && seat.mic !== 'open', busy = on && /ing$/.test(seat.mic), label = !on ? 'الغرفة الصوتية' : busy ? 'لحظة' : off ? 'افتح مايكك' : 'اكتم مايكك';
+    return h('button', { type: 'button', class: 'icon-btn voice-btn' + (busy ? ' busy' : off ? ' off' : ''), title: label, 'aria-label': label, disabled: !!busy, onclick: () => { J.sfx.play('tap'); if (on) set(seat.mic === 'muted'); else sheet(); } }, J.icon(off ? 'mic-off' : 'mic'));
+  };
+  /** شريط ثابت فوق مع إطار أحمر حول الشاشة، يبقى ظاهر وهو ينزل ويلعب */
+  ui.micStrip = (set) => {
+    const el = h('div', { class: 'mic-strip hidden', role: 'status', 'aria-live': 'polite' }), frame = h('div', { class: 'mic-frame hidden' }); let last = '';
+    document.body.append(frame);
+    el.sync = (seat) => {
+      const m = seat && seat.linked ? seat.mic : 'open'; if (m === last) return; last = m;
+      el.className = 'mic-strip ' + (m === 'open' ? 'hidden' : m); frame.className = 'mic-frame' + (m === 'muted' ? '' : ' hidden'); el.textContent = '';
+      if (m === 'muting') el.append(J.icon('hourglass'), h('b', { class: 'grow' }, 'جاري الكتم، للحين يسمعونك'));
+      if (m === 'opening') el.append(J.icon('hourglass'), h('b', { class: 'grow' }, 'جاري فتح مايكك، للحين ما يسمعونك'));
+      if (m === 'muted') el.append(J.icon('mic-off'), h('b', { class: 'grow' }, 'مايكك مقفول، محد يسمعك'), h('button', { type: 'button', class: 'btn btn--sm', onclick: () => set(true) }, 'افتحه'));
+    };
+    return el;
+  };
+  ui.voiceSheet = (v, seat, code, onClose, set) => {
+    const out = () => { box.remove(); document.removeEventListener('keydown', key); }, key = (e) => { if (e.key === 'Escape') out(); };
+    const box = h('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'الغرفة الصوتية', onclick: (e) => e.target === box && out() },
+      h('div', { class: 'card stack dialog voice' }, h('div', { class: 'h2' }, 'غرفتكم الصوتية في ديسكورد'), vGo(v, seat, 'btn--block', 'ادخل الغرفة الصوتية', out),
+        seat && seat.linked && !/ing$/.test(seat.mic) ? h('button', { type: 'button', class: 'btn btn--block', onclick: () => { out(); set(seat.mic === 'muted'); } }, J.icon(seat.mic === 'muted' ? 'mic' : 'mic-off'), seat.mic === 'muted' ? 'افتح مايكي' : 'اكتم مايكي') : null,
+        v.help ? h('p', null, 'ما ظهرت لك؟ ', h('a', { href: v.help, target: '_blank', rel: 'noopener' }, 'افتح روم «صوت-جلستك»'), ' واضغط الزر الأخضر واكتب الرمز ', h('b', null, code)) : null,
+        h('div', { class: 'row' }, onClose ? h('button', { type: 'button', class: 'btn btn--danger grow', onclick: () => { out(); onClose(); } }, 'اقفل الغرفة') : null, h('button', { type: 'button', class: 'btn grow', onclick: out }, 'رجوع'))));
+    document.body.append(box); document.addEventListener('keydown', key); box.querySelector('a').focus();
+  };
 
   /* ───────── جولة الألعاب ───────── */
   const gameInfo = (id) => J.cfg.games.find((g) => g.id === id) || { name: '', icon: 'dice' };

@@ -124,6 +124,14 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify(voice.status(rooms, codes)));
     return;
   }
+  if (url === '/api/seat') {                                         // صفحة جلسة تربط لاعب بحسابه في ديسكورد. المفتاح k سري لكل لاعب
+    const done = (code, o) => { res.writeHead(code, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+    if (req.method !== 'POST') { const q = new URL(req.url, 'http://x').searchParams; done(200, voice.info(rooms.get(String(q.get('c') || '')), String(q.get('k') || ''))); return; }
+    let body = '';
+    req.on('data', (d) => { body += d; if (body.length > 500) req.destroy(); });
+    req.on('end', () => { let b = {}; try { b = JSON.parse(body) || {}; } catch (e) { /* فاضي */ } const ok = voice.linked(rooms.get(String(b.c || '')), String(b.k || ''), !!b.muted); done(ok ? 200 : 404, { ok }); });
+    return;
+  }
   if (url === '/config/theme.config.js') return sendFile(req, res, path.join(ROOT, 'config', 'theme.config.js'));
 
   // سكربتات واجهة الألعاب فقط (*.client.js) — ملفات المعايير والأجوبة لا تقدم أبدا
@@ -249,7 +257,7 @@ attach(server, (conn) => {
 setInterval(() => {
   const limit = platform.server.roomIdleMinutes * 60000;
   for (const [code, room] of rooms) {
-    voice.idle(room);
+    voice.idle(room); voice.check(room);
     if (!room.hasConnections() && Date.now() - room.lastActive > limit) {
       if (room.session) room.session.dispose();
       rooms.delete(code); if (room.voice && room.voice.id) voice.tell(code);

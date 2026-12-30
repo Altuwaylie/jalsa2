@@ -68,15 +68,17 @@
   const body = h('div', { class: 'stack' });
   const coach = J.ui.coach('player');
   const boast = J.ui.boastAsk();
-  const voice = h('div', { class: 'host-slot' });
-  const frame = h('div', { class: 'stack' }, header, coach, voice, body);
+  const voice = h('div', { class: 'host-slot' }), mic = (on) => J.send({ t: 'p:mic', on }), strip = J.ui.micStrip(mic);
+  const frame = h('div', { class: 'stack' }, strip, header, coach, voice, body);
 
+  const voiceOn = (r) => r.voice && r.voice.state === 'ready';
   function renderHeader(state) {
     const p = me();
     const t = J.team(p.teamId);
     header.textContent = '';
     header.append(J.avatar(p, null, true),
       h('div', { class: 'grow' }, h('div', { class: 'pl-name' }, p.name, ' ', J.emblems(p)), t && state.room.teams.length > 1 ? h('span', { class: 'badge badge--team', vars: { '--tc': t.color } }, J.teamIcon(t), t.name) : null),
+      voiceOn(state.room) && (state.game || state.me.seat.linked || J.ui.voiceHidden(state.room.voice.link)) ? J.ui.voiceButton(state.me.seat, () => J.ui.voiceSheet(J.state.room.voice, J.state.me.seat, code, null, mic), mic) : '',
       state.game && state.game.stage !== 'final' ? h('span', { class: 'badge badge--accent' }, J.icon(state.game.icon), `جولة ${state.game.round}/${state.game.totalRounds}`) : '',
       !state.game || state.game.stage === 'final' ? J.ui.careerButton() : '');
   }
@@ -171,11 +173,11 @@
   function render(state) {
     if (!joined) return;
     if (!root.contains(frame)) { root.textContent = ''; root.append(frame); }
-    renderHeader(state);
+    renderHeader(state); strip.sync(window.top !== window && parent.document.body.dataset.device !== 'phone' ? null : state.me.seat);   // الهوست في الكمبيوتر يشوف الشريط في صفحته
     coach.sync(state, myId);
     boast.sync(state, myId);
-    const r = state.room, v = (!state.game || state.game.stage === 'final') && window.top === window && r.voice && r.voice.state === 'ready' ? r.voice.link : '';
-    if (voice.__v !== v) { voice.__v = v; voice.textContent = ''; if (v) voice.append(h('div', { class: 'card' }, J.ui.voiceCard(r.voice, r.code))); }
+    const r = state.room, v = voiceOn(r) && window.top === window && !state.game && !state.me.seat.linked && !J.ui.voiceHidden(r.voice.link) ? r.voice.link : '';
+    if (voice.__v !== v) { voice.__v = v; voice.textContent = ''; if (v) voice.append(J.ui.voiceBar(r.voice, state.me.seat, () => render(J.state))); }
     if (!state.game && r.pick) J.mountKeyed(body, 'pick:' + JSON.stringify([r.players.map((p) => [p.id, p.name, p.teamId, p.avatar]), r.teams, r.pick]), () => { body.append(h('div', { class: 'card' }, J.ui.pickBoard(r, myId))); }, {});
     else if (!state.game && r.tour) J.mountKeyed(body, J.ui.tourKey(r), () => { body.append(h('div', { class: 'card' }, J.ui.tour(r.tour, myId))); }, {});
     else if (!state.game) renderLobby(state); else renderGame(state);

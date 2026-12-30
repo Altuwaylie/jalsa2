@@ -778,5 +778,12 @@ body[data-device=phone] .host-room .qr{max-width:260px;margin:auto}
 .boast-ask{position:fixed;z-index:89;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:460px;margin-inline:auto;border:3px solid var(--c-gold-edge);box-shadow:0 18px 50px color-mix(in srgb,var(--c-text) 45%,transparent);animation:showIn .3s ease both}
 .boast-btns{display:grid;grid-template-columns:2fr 1fr;gap:10px}
 /* غرفة ديسكورد الصوتية */
-.voice summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:underline;color:var(--c-text-soft,inherit)}
+.voice-bar{display:flex;align-items:center;gap:10px;padding:6px 14px}
+.voice-btn{margin:0;color:var(--c-primary);background:var(--c-bg-soft)}
 .voice p{margin:0;line-height:1.7}.voice p a{color:var(--c-primary);font-weight:700}
+@media (max-width:420px){.host-bar:has(.voice-btn)>.muted{display:none}}
+.voice-btn.off{color:var(--c-text-inverse);background:var(--c-danger)}.voice-btn.busy{opacity:.55}
+.mic-strip{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 14px;border-radius:var(--r-md);background:var(--c-danger);color:var(--c-text-inverse);line-height:1.4;box-shadow:0 4px 14px color-mix(in srgb,var(--c-text) 30%,transparent)}
+.mic-strip:is(.muting,.opening){background:var(--c-gold);color:var(--c-text)}
+.mic-frame{position:fixed;inset:0;z-index:88;border:5px solid var(--c-danger);pointer-events:none}
+body.host[data-cols="2"]:not([data-device=phone]) #root>.mic-strip{grid-column:1/-1}

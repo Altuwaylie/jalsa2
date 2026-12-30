@@ -37,11 +37,11 @@
   const share = async (code) => { const url = J.joinUrl(code); if (navigator.share) { try { await navigator.share({ title: 'جلسة', text: 'ادخل معنا، رمز الجلسة ' + code, url }); return; } catch (e) { if (e.name === 'AbortError') return; } } J.copy(url); };
   function header(st) {
     const code = st.room.code;
-    if (phone()) return h('div', { class: 'host-bar' }, J.icon('jalsa'), h('span', { class: 'muted' }, 'الرمز'), h('b', { class: 'room-code grow' }, code), btn('btn--sm btn--primary', 'send', 'ادع الشلة', { onclick: () => share(code) }));
+    if (phone()) return h('div', { class: 'host-bar' }, J.icon('jalsa'), h('span', { class: 'muted' }, 'الرمز'), h('b', { class: 'room-code grow' }, code), voiceIcon(st), btn('btn--sm btn--primary', 'send', 'ادع الشلة', { onclick: () => share(code) }));
     return h('div', { class: 'host-head card' },
       J.logo('لوحة الهوست'),
       h('div', { class: 'host-code' }, h('span', { class: 'muted' }, 'رمز الجلسة'), h('b', { class: 'room-code' }, code)),
-      h('div', { class: 'row host-links' },
+      h('div', { class: 'row host-links' }, voiceIcon(st), voiceManage(st, 'btn--sm btn--ghost'),
         h('a', { class: 'btn btn--gold btn--sm', href: J.tvUrl(code), target: '_blank', rel: 'noopener' }, J.icon('tv'), 'شاشة التلفزيون'),
         btn('btn--sm', 'link', 'انسخ رابط الدخول', { onclick: () => J.copy(J.joinUrl(code)) }),
         btn('btn--sm btn--ghost', 'plus', 'جلسة جديدة', { onclick: newRoom })));
@@ -50,7 +50,7 @@
   function roomCard(st) {
     const code = st.room.code;
     return h('div', { class: 'card stack center host-room' }, h('div', { class: 'h2' }, 'خلهم يمسحون ويدخلون'), J.qr(J.qrUrl(code)), h('b', { class: 'room-code' }, code),
-      btn('btn--primary btn--block', 'send', 'أرسل رابط الدخول', { onclick: () => share(code) }), h('a', { class: 'btn btn--gold btn--block', href: J.tvUrl(code), target: '_blank', rel: 'noopener' }, J.icon('tv'), 'افتح شاشة التلفزيون'), btn('btn--block', 'plus', 'جلسة جديدة', { onclick: newRoom }));
+      btn('btn--primary btn--block', 'send', 'أرسل رابط الدخول', { onclick: () => share(code) }), h('a', { class: 'btn btn--gold btn--block', href: J.tvUrl(code), target: '_blank', rel: 'noopener' }, J.icon('tv'), 'افتح شاشة التلفزيون'), voiceManage(st, 'btn--block'), btn('btn--block', 'plus', 'جلسة جديدة', { onclick: newRoom }));
   }
 
   /* ───────── وش يصير الحين: نفس اللي على الشاشة الكبيرة، عشان الهوست يعرف الدور عند مين وكل شي بدون ما يلف راسه ───────── */
@@ -161,12 +161,21 @@
     return h('div', { class: 'card join-me' }, J.icon('hand'), h('div', { class: 'grow' }, h('b', null, 'تبي تلعب معهم؟'), h('div', { class: 'muted' }, 'تبقى هوست، بس تختفي عنك الأسرار عشان العدل')),
       btn('btn--primary btn--sm', 'play', 'العب معهم', { onclick: async () => { const n = await J.dialog({ title: 'وش اسمك باللعب؟', ok: 'يلا', input: { value: localStorage.getItem('jalsa.name') || '', max: 14, placeholder: 'اكتب اسمك' } }); if (n) { localStorage.setItem('jalsa.name', n); send({ t: 'h:play', on: true, name: n }); } } }));
   }
-  /** غرفة ديسكورد الصوتية: نسأل الهوست أول ما يفتح الجلسة، ولو قال لا يبقى زر صغير */
+  /** وش يطلع: السؤال والسطر الصغير في اللوبي، وغيرها أيقونة مايك فوق */
+  const voiceMini = (v) => !!v && (v.state === 'no' || (v.state === 'ready' && (J.ui.voiceHidden(v.link) || (J.state.seat && J.state.seat.linked))));
+  const mic = (on) => send({ t: 'h:mic', on }), strip = J.ui.micStrip(mic);
+  const voiceSheet = async () => {
+    const x = J.state.room.voice;
+    if (x.state === 'ready') return J.ui.voiceSheet(x, J.state.seat, J.state.room.code, async () => { if (await J.dialog({ title: 'تقفل الغرفة الصوتية؟', text: 'بتنحذف من ديسكورد ويطلع كل اللي فيها.', ok: 'اقفلها', danger: true })) send({ t: 'h:voice', on: false }); }, mic);
+    if (await J.dialog({ title: 'تفتح غرفة صوتية في ديسكورد؟', text: 'خاصة بهذي الجلسة، للي يلعبون عن بعد.', ok: 'افتحها' })) send({ t: 'h:voice', on: true });
+  };
+  const voiceIcon = (st) => { const v = st.room.voice; return voiceMini(v) || (v && v.state === 'ready' && (st.game || st.seat.linked)) ? J.ui.voiceButton(st.seat, voiceSheet, mic) : null; };
+  const voiceManage = (st, cls) => (st.seat && st.seat.linked ? btn(cls, 'door', 'الغرفة الصوتية', { onclick: voiceSheet }) : null);
+  /** غرفة ديسكورد الصوتية: نسأل الهوست أول ما يفتح الجلسة */
   function voiceCard(v, code) {
     const on = () => { J.sfx.play('tap'); send({ t: 'h:voice', on: true }); }, off = () => send({ t: 'h:voice', on: false });
-    if (v.state === 'no') return h('div', { class: 'center' }, btn('btn--sm btn--ghost', 'mic', 'افتح غرفة صوتية في ديسكورد', { onclick: on }));
     if (v.state === 'wait') return h('div', { class: 'card join-me' }, J.icon('hourglass'), h('div', { class: 'grow' }, h('b', null, 'البوت يجهز غرفتكم الصوتية'), h('div', { class: 'muted' }, 'ثواني وتكون جاهزة')));
-    if (v.state === 'ready') return h('div', { class: 'card stack-sm' }, J.ui.voiceCard(v, code), btn('btn--sm btn--ghost', 'x', 'اقفل الغرفة الصوتية', { onclick: async () => { if (await J.dialog({ title: 'تقفل الغرفة الصوتية؟', text: 'بتنحذف من ديسكورد ويطلع كل اللي فيها.', ok: 'اقفلها', danger: true })) off(); } }));
+    if (v.state === 'ready') return J.ui.voiceBar(v, J.state.seat, () => render(J.state));
     const bad = v.state === 'fail';
     return h('div', { class: 'card join-me' }, J.icon(bad ? 'alert' : 'mic'), h('div', { class: 'grow' }, h('b', null, bad ? 'ما قدرنا نفتح الغرفة الصوتية' : 'تبون غرفة صوتية خاصة في ديسكورد؟'), h('div', { class: 'muted' }, bad ? 'جرب مرة ثانية، أو كملوا بدونها' : 'للي يلعبون عن بعد. ما يدخلها إلا اللي معه رمز الجلسة')),
       h('div', { class: 'row-sm' }, btn('btn--primary btn--sm', bad ? 'refresh' : 'check', bad ? 'جرب' : 'إيه، افتحها', { onclick: on }), btn('btn--sm btn--ghost', null, 'لا', { onclick: off })));
@@ -210,9 +219,9 @@
     if (!slots.head) { root.textContent = '';
       const main = h('div', { class: 'host-main' }), side = h('div', { class: 'host-side' });
       order.forEach((n, i) => { const el = n === 'coach' ? coach : (slots[n] = h('div', { class: 'host-slot host-slot--' + n })); el.style.order = i; (TOP.includes(n) ? root : SIDE.includes(n) ? side : main).append(el); });
-      root.append(main, side); document.body.append(nav); setTab('play');
+      root.prepend(strip); root.append(main, side); document.body.append(nav); setTab('play');
     }
-    document.body.dataset.device = device;
+    document.body.dataset.device = device; strip.sync(st.seat);
     const setup = !!(st.game && st.game.view && st.game.view.setup);                 // لعبة يجهزها الهوست أول (مثل مافيا)
     const phase = st.game ? 'g' + st.game.id + setup : st.room.pick ? 'pick' : st.room.tour ? 'tour' + st.room.tour.i : 'lobby';
     document.body.dataset.phase = st.game ? 'game' : st.room.pick ? 'pick' : st.room.tour ? 'tour' : 'lobby';
@@ -225,12 +234,12 @@
     if (phase !== lastPhase || (tab === 'mine' && !mine)) { lastPhase = phase; const t = mine && phase !== 'lobby' && !setup ? 'mine' : 'play'; if (tab !== t) setTab(t); }
     put('mine', [mine && mine.token], mine ? () => h('iframe', { class: 'mine-frame', title: 'لوحة لعبك', allow: 'autoplay', src: `/play?r=${st.room.code}&t=${mine.token}` }) : null);
     put('joinme', [mine, st.room.players.length], !st.game && !st.room.pick ? () => joinCard(st) : null);
-    put('voice', [st.room.voice, st.room.code], st.room.voice && !st.game && !st.room.pick && !st.room.tour ? () => voiceCard(st.room.voice, st.room.code) : null);
+    put('voice', [st.room.voice, st.room.code], st.room.voice && !voiceMini(st.room.voice) && !st.game && !st.room.pick && !st.room.tour ? () => voiceCard(st.room.voice, st.room.code) : null);
     nav.children[2].lastChild.textContent = st.room.players.length || '';
     nav.children[1].lastChild.textContent = st.requests.length || '';
     const g = st.game, r = st.room;
-    put('head', [r.code, phone()], () => header(st));
-    put('room', [r.code, J.origin], phone() ? () => roomCard(st) : null);
+    put('head', [r.code, phone(), r.voice, !!g, voiceMini(r.voice), st.seat], () => header(st));
+    put('room', [r.code, J.origin, st.seat && st.seat.linked], phone() ? () => roomCard(st) : null);
     coach.sync(st);
     put('requests', [st.requests, st.joinTeams, r.teams], st.requests.length ? () => requests(st) : null);
     const mod = g && J.games[g.id];

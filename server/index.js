@@ -124,6 +124,16 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify(voice.status(rooms, codes)));
     return;
   }
+  if (url === '/api/seats') {                                        // أسماء اللي ما ربطوا صوتهم، لقائمة «مين أنت؟» في ديسكورد
+    const q = new URL(req.url, 'http://x').searchParams, l = voice.people(rooms.get(String(q.get('c') || '')), String(q.get('id') || ''));
+    res.writeHead(l ? 200 : 404, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' }); res.end(JSON.stringify(l || {})); return;
+  }
+  if (url === '/api/claim' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (d) => { body += d; if (body.length > 500) req.destroy(); });
+    req.on('end', async () => { let b = {}; try { b = JSON.parse(body) || {}; } catch (e) { /* فاضي */ } const r = await voice.claim(rooms.get(String(b.c || '')), String(b.o || ''), String(b.claim || '')); res.writeHead(r.code, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ name: r.name })); });
+    return;
+  }
   if (url === '/api/seat') {                                         // صفحة جلسة تربط لاعب بحسابه في ديسكورد. المفتاح k سري لكل لاعب
     const done = (code, o) => { res.writeHead(code, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
     if (req.method !== 'POST') { const q = new URL(req.url, 'http://x').searchParams; done(200, voice.info(rooms.get(String(q.get('c') || '')), String(q.get('k') || ''))); return; }

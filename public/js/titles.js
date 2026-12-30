@@ -166,6 +166,17 @@
     const on = seat && seat.linked && !seat.out, off = on && seat.mic !== 'open', busy = on && /ing$/.test(seat.mic), label = !on ? 'الغرفة الصوتية' : busy ? 'لحظة' : off ? 'افتح مايكك' : 'اكتم مايكك';
     return h('button', { type: 'button', class: 'icon-btn voice-btn' + (busy ? ' busy' : off ? ' off' : ''), title: label, 'aria-label': label, disabled: !!busy, onclick: () => { J.sfx.play('tap'); if (on) set(seat.mic === 'muted' || !!seat.hush); else sheet(); } }, J.icon(off ? 'mic-off' : 'mic'));
   };
+  /** أحد اختار هذا الاسم في ديسكورد: نتأكد من صاحبه */
+  ui.voiceAsk = (send) => {
+    let el = null, last = '';
+    return (seat) => {
+      const by = (seat && seat.by) || ''; if (by === last) return; last = by; if (el) { el.remove(); el = null; } if (!by) return;
+      const go = (yes) => () => { J.sfx.play('tap'); send(yes); };
+      el = h('div', { class: 'card stack-sm boast-ask', role: 'dialog', 'aria-label': 'ربط الصوت' }, h('div', { class: 'h2 center' }, 'هذا أنت في ديسكورد؟'), h('div', { class: 'muted center' }, `انربط صوتك بحساب «${by}»`),
+        h('div', { class: 'boast-btns' }, h('button', { type: 'button', class: 'btn btn--primary', onclick: go(true) }, J.icon('check'), 'إيه، أنا'), h('button', { type: 'button', class: 'btn btn--ghost', onclick: go(false) }, 'مو أنا')));
+      document.body.append(el);
+    };
+  };
   /** شريط ثابت فوق مع إطار أحمر حول الشاشة، يبقى ظاهر وهو ينزل ويلعب */
   ui.micStrip = (set) => {
     const el = h('div', { class: 'mic-strip hidden', role: 'status', 'aria-live': 'polite' }), frame = h('div', { class: 'mic-frame hidden' }); let last = '';
@@ -184,7 +195,7 @@
     const box = h('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'الغرفة الصوتية', onclick: (e) => e.target === box && out() },
       h('div', { class: 'card stack dialog voice' }, h('div', { class: 'h2' }, 'غرفتكم الصوتية في ديسكورد'), vGo(v, seat, 'btn--block', 'ادخل الغرفة الصوتية', out),
         seat && seat.linked && !seat.hush && !/ing$/.test(seat.mic) ? h('button', { type: 'button', class: 'btn btn--block', onclick: () => { out(); set(seat.mic === 'muted'); } }, J.icon(seat.mic === 'muted' ? 'mic' : 'mic-off'), seat.mic === 'muted' ? 'افتح مايكي' : 'اكتم مايكي') : null,
-        v.help ? h('p', null, 'ما ظهرت لك؟ ', h('a', { href: v.help, target: '_blank', rel: 'noopener' }, 'افتح روم «صوت-جلستك»'), ' واضغط الزر الأخضر واكتب الرمز ', h('b', null, code)) : null,
+        v.help ? h('p', null, 'ما ظهرت لك؟ ', h('a', { href: v.help, target: '_blank', rel: 'noopener' }, 'افتح روم «صوت-جلستك»'), ' واضغط الزر الأخضر واكتب الرمز ', h('b', null, code), ' واختار اسمك') : null,
         h('div', { class: 'row' }, onClose ? h('button', { type: 'button', class: 'btn btn--danger grow', onclick: () => { out(); onClose(); } }, 'اقفل الغرفة') : null, h('button', { type: 'button', class: 'btn grow', onclick: out }, 'رجوع'))));
     document.body.append(box); document.addEventListener('keydown', key); box.querySelector('a').focus();
   };

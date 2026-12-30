@@ -1,7 +1,7 @@
 /** غرفة ديسكورد الصوتية: بموافقة الهوست بس، وتنقفل إذا قفلها أو راحت الجلسة */
 const assert = require('assert'), http = require('http');
-const calls = []; let bad = false, muteFail = false, real = 'open', hold = null; const mutes = [];
-const page = http.createServer(async (q, r) => { let b = ''; for await (const x of q) b += x; const j = JSON.parse(b), { code } = j; if (q.url === '/api/mute') { mutes.push(j); if (hold) await hold; r.writeHead(muteFail ? 502 : 200); return r.end(JSON.stringify(j.check ? Object.fromEntries(j.check.map((k) => [k, real])) : Object.fromEntries(Object.entries(j.set).map(([k, on]) => [k, on ? 'muted' : 'open'])))); } const got = await fetch(`http://localhost:${port()}/api/voice?codes=${code}`).then((x) => x.json()); calls.push(got[code]); r.writeHead(bad ? 502 : 200); r.end(JSON.stringify(bad ? { error: 'x' } : got[code] ? { link: 'https://discord.gg/abc', help: 'https://discord.gg/xyz' } : {})); });
+const calls = []; let bad = false, muteFail = false, real = 'open', hold = null, want = ''; const mutes = [];
+const page = http.createServer(async (q, r) => { let b = ''; for await (const x of q) b += x; const j = JSON.parse(b), { code } = j; if (q.url === '/api/claim') { r.writeHead(j.claim === 'good' ? 200 : 404); return r.end(JSON.stringify({ o: want, who: 'fahad', muted: false })); } if (q.url === '/api/mute') { mutes.push(j); if (hold) await hold; r.writeHead(muteFail ? 502 : 200); return r.end(JSON.stringify(j.check ? Object.fromEntries(j.check.map((k) => [k, real])) : Object.fromEntries(Object.entries(j.set || {}).map(([k, on]) => [k, on ? 'muted' : 'open'])))); } const got = await fetch(`http://localhost:${port()}/api/voice?codes=${code}`).then((x) => x.json()); calls.push(got[code]); r.writeHead(bad ? 502 : 200); r.end(JSON.stringify(bad ? { error: 'x' } : got[code] ? { link: 'https://discord.gg/abc', help: 'https://discord.gg/xyz' } : {})); });
 let server, port = () => server.address().port, n = 0, total = 0;
 const test = async (name, fn) => { total += 1; try { await fn(); n += 1; console.log('  ✓', name); } catch (e) { console.error('  ✗', name, '\n     ', e.message); process.exitCode = 1; } };
 const wait = (ms = 200) => new Promise((r) => setTimeout(r, ms));
@@ -30,6 +30,13 @@ async function main() {
     quiet = false; room.broadcast(); await wait(); assert.strictEqual(mic().mic, 'open'); assert.ok(/يسمعونك/.test(p.toast.msg));
     await p.say({ t: 'p:mic', on: false }); quiet = true; room.broadcast(); await wait(); quiet = false; room.broadcast(); await wait(); assert.strictEqual(mic().mic, 'muted', 'كاتم نفسه يبقى');
     await p.say({ t: 'p:mic', on: true }); quiet = true; await host.say({ t: 'h:autoMic', on: false }); assert.strictEqual(mic().mic, 'open', 'الهوست طفاه'); room.session = null;
+  });
+  await test('«مين أنت؟»: الاسم ينربط بطلب صحيح بس، و«مو أنا» تفكه', async () => {
+    const q = await open({ t: 'player:join', code, name: 'نوف' }), get = (id) => fetch(`http://localhost:${port()}/api/seats?c=${code}&id=${id}`), cl = (claim, o = want) => fetch(`http://localhost:${port()}/api/claim`, { method: 'POST', body: JSON.stringify({ c: code, o, claim }) }).then((r) => r.status);
+    assert.strictEqual((await get('zzzz')).status, 404); const l = await (await get(room.voice.id)).json(); assert.deepStrictEqual(l.map((x) => x.n), ['نوف', 'الهوست']); assert.deepStrictEqual(Object.keys(l[0]).sort(), ['n', 'o']); want = l[0].o;
+    assert.strictEqual(await cl('fake'), 404); assert.strictEqual(q.state.me.seat.linked, false); assert.strictEqual(await cl('good', p.welcome.playerId), 409, 'مربوط من قبل');
+    assert.strictEqual(await cl('good'), 200); await wait(); const url = q.state.me.seat.url; assert.strictEqual(q.state.me.seat.linked, true); assert.strictEqual(q.state.me.seat.by, 'fahad');
+    await q.say({ t: 'p:voiceMe', yes: false }); assert.strictEqual(q.state.me.seat.linked, false); assert.notStrictEqual(q.state.me.seat.url, url); assert.strictEqual(mutes.at(-1).out, true);
   });
   await test('محد متصل من 10 دقايق: تنحذف', async () => { const v = require('../server/voice'); v.idle(room); assert.strictEqual(room.voice.state, 'ready'); room.hasConnections = () => false; room.lastActive = Date.now() - 700000; v.idle(room); assert.strictEqual(room.voice.state, 'no'); await wait(); assert.strictEqual(calls.at(-1), null); });
   await test('الهوست قفل الجلسة: تنحذف الغرفة ويوصل اللاعبين', async () => { delete room.hasConnections; await host.say({ t: 'h:voice', on: true }); await wait(); assert.strictEqual(room.voice.state, 'ready'); await host.say({ t: 'h:end' }); await wait(); assert.ok(!m.rooms.has(code)); assert.strictEqual(calls.at(-1), null); assert.ok(p.ended); });

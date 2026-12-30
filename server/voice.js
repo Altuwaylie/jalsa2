@@ -57,7 +57,7 @@ function seat(room, owner) {
   if (!room.voice || room.voice.state !== 'ready') return null;
   if (!room.seats.has(owner)) room.seats.set(owner, { k: uid(24), linked: false, mic: 'open', out: false, self: false, hush: false, retry: 0 });
   const s = room.seats.get(owner);
-  return { url: new URL(`/voice?c=${room.code}&k=${s.k}`, url()).href, linked: s.linked, mic: s.mic, out: s.out, hush: s.hush };
+  return { url: new URL(`/voice?c=${room.code}&k=${s.k}`, url()).href, linked: s.linked, mic: s.mic, out: s.out, hush: s.hush, by: s.by || '' };
 }
 const byKey = (room, k) => [...room.seats].find(([, s]) => s.k === k) || [];
 function info(room, k) {
@@ -69,6 +69,31 @@ function linked(room, k, muted) {
   const [, s] = (room && byKey(room, k)) || []; if (!s) return false;
   if (!s.linked) s.self = false;                                                       // كتم قديم من جلسة راحت: ينفتح لحاله أول ما يدخل الصوت
   Object.assign(s, { linked: true, out: false, mic: muted ? 'muted' : 'open', retry: 0 }); room.broadcast(); return true;
+}
+/** اللاعبين اللي ما ربطوا صوتهم: قائمة «مين أنت؟» في ديسكورد */
+function unlinked(room) {
+  const l = [...room.players.values()].filter((p) => p.online).map((p) => ({ o: ownerOf(room, p), n: p.name }));
+  if (!room.hostPid && room.hosts.size) l.push({ o: 'host', n: 'الهوست' });
+  return l.filter((x) => !(seat(room, x.o) || { linked: true }).linked);
+}
+const people = (room, id) => (room && room.voice && room.voice.id === id ? unlinked(room) : null);
+/** واحد اختار اسمه في ديسكورد. ما نصدق الطلب نفسه: نسأل صفحة جلسة عنه ونعطيها مفتاح المقعد */
+async function claim(room, owner, id) {
+  const x = room && unlinked(room).find((y) => y.o === owner); if (!x) return { code: 409 };
+  const s = room.seats.get(owner); if (s.claiming) return { code: 409 };
+  s.claiming = true;
+  try {
+    const o = await post('/api/claim', { claim: id, k: s.k });
+    if (o.o !== owner || !linked(room, s.k, o.muted)) return { code: 409 };
+    s.by = String(o.who || '').slice(0, 32); room.broadcast();                        // نسأله في صفحة اللعب: هذا أنت؟
+    return { code: 200, name: x.n };
+  } catch (e) { return { code: 404 }; } finally { s.claiming = false; }
+}
+/** رد اللاعب على «هذا أنت؟» */
+function mine(room, owner, yes) {
+  const s = room.seats.get(owner); if (!s || !s.by) return;
+  s.by = ''; if (!yes) leave(room, owner, true);
+  room.broadcast();
 }
 function say(room, owner, msg, kind) {
   if (owner === 'host') for (const c of room.hosts) c.send(JSON.stringify({ t: 'toast', msg, kind }));
@@ -139,5 +164,5 @@ async function check(room) {
   }
 }
 /** طلع من الجلسة: نفك كتمه وننسى الربط */
-function leave(room, owner) { const s = room.seats.get(owner); room.seats.delete(owner); if (s && s.linked && live()) post('/api/mute', { k: s.k, bye: true }).catch((e) => console.warn('[ديسكورد]', e.message)); }
-module.exports = { first, open, close, status, view, idle, tell, ownerOf, seat, info, linked, mic, check, leave, auto, sync };
+function leave(room, owner, out) { const s = room.seats.get(owner); room.seats.delete(owner); if (s && s.linked && live()) post('/api/mute', { k: s.k, bye: true, out: !!out }).catch((e) => console.warn('[ديسكورد]', e.message)); }
+module.exports = { first, open, close, status, view, idle, tell, ownerOf, seat, info, linked, mic, check, leave, auto, sync, people, claim, mine };

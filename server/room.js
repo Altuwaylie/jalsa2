@@ -471,6 +471,7 @@ class Room {
       case 'h:play': if (msg.on) this.hostJoin(msg.name); else if (this.hostPid) this.removePlayer(this.hostPid); break;
       case 'h:voice': if (msg.on) voice.open(this); else voice.close(this); break;
       case 'h:autoMic': { const a = voice.auto(this); if (a) this.autoMic[a.id] = !!msg.on; break; }
+      case 'h:voiceMe': voice.mine(this, 'host', !!msg.yes); return;
       case 'h:mic': voice.mic(this, 'host', !!msg.on); return;
       case 'h:kick': this.removePlayer(msg.playerId); break;
       case 'h:startGame': if (this.phase === 'lobby') this.startGame(String(msg.gameId)); else throw new Error('فيه لعبة شغالة الحين'); return;
@@ -514,6 +515,7 @@ class Room {
       case 'p:boast':                                                    // وافق ننشر لقبه في ديسكورد
         try { boast(p, String(msg.id)); this.toast(p.id, 'انرسل! ثواني وينزل في ديسكورد جلسة'); } catch (e) { this.toast(p.id, e.message, 'warn'); }
         return;
+      case 'p:voiceMe': voice.mine(this, voice.ownerOf(this, p), !!msg.yes); return;
       case 'p:mic': voice.mic(this, voice.ownerOf(this, p), !!msg.on); return;
       case 'p:ready': if (this.session) this.session.markReady(p.id); break;
       case 'p:act':

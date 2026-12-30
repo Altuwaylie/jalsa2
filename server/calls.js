@@ -20,7 +20,15 @@ async function ping() {
   return o.on;
 }
 /** هل صفحة جلسة فيها الميزة؟ */
-async function probe() { if (!live()) return; try { await ping(); ok = true; } catch (e) { if (e.status === 404) ok = false; } }
+let probing = null;
+function probe() {
+  if (!live()) return Promise.resolve(ok);
+  // 404 = صفحة جلسة قديمة بدون الميزة. أي رد غيره يعني الميزة موجودة (ممكن موقع اللعب توه يشتغل، أو ديسكورد مشغول)
+  probing = probing || ping().then(() => { ok = true; }, (e) => { if (e.status) ok = e.status !== 404; if (!ok) console.warn('[ديسكورد]', 'ناقصكم لاعبين:', e.message); }).then(() => { probing = null; return ok; });
+  return probing;
+}
+/** هوست فتح جلسة والزر مو جاهز: نسأل الحين بدل ما ينتظر */
+const ready = (room) => { if (!ok && live()) probe().then((yes) => { if (yes) room.broadcast(); }); };
 const nudge = () => { if (live()) ping().catch((e) => console.warn('[ديسكورد]', e.message)); };
 
 const count = (room) => [...room.players.values()].filter((p) => p.online).length;
@@ -55,4 +63,6 @@ const list = (rooms) => [...rooms.values()].filter((r) => r.call).map((r) => {
 });
 function say(room, msg, kind) { for (const c of room.hosts) c.send(JSON.stringify({ t: 'toast', msg, kind })); }
 
-module.exports = { open, close, check, list, view, probe };
+const on = () => ok;
+
+module.exports = { on, ready, open, close, check, list, view, probe };

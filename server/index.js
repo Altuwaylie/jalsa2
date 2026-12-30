@@ -276,7 +276,7 @@ let minute = 0;
 setInterval(() => {
   minute += 1;
   if (minute % 5 === 0 && [...rooms.values()].some((r) => r.voice && r.voice.id)) voice.tell();      // غرف قديمة باقية، أو كتم ما انفك عن أحد
-  if (minute % 10 === 0) calls.probe();
+  if (minute % 10 === 0 || !calls.on()) calls.probe();
   const limit = platform.server.roomIdleMinutes * 60000;
   for (const [code, room] of rooms) {
     voice.idle(room); voice.check(room); calls.check(room);

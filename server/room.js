@@ -425,7 +425,7 @@ class Room {
     if (this.session) this.session.onPresence(); else this.broadcast();
   }
   attachHost(conn) {
-    this.hosts.add(conn);
+    this.hosts.add(conn); calls.ready(this);
     conn.meta = { role: 'host', room: this.code };
     conn.on('close', () => this.hosts.delete(conn));
     this.broadcast();

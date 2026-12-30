@@ -41,7 +41,7 @@ async function open(room) {
 function close(room) {
   const had = room.voice && room.voice.id;
   if (room.voice) room.voice = { state: 'no' };
-  room.seats.clear();
+  room.seats.clear(); if (room.ask) cancel(room, true);
   if (had) tell(room.code);
 }
 const status = (rooms, codes) => Object.fromEntries(codes.slice(0, 60).map((c) => { const r = rooms.get(c); return [c, (r && r.voice && r.voice.id) || null]; }));
@@ -57,7 +57,7 @@ function seat(room, owner) {
   if (!room.voice || room.voice.state !== 'ready') return null;
   if (!room.seats.has(owner)) room.seats.set(owner, { k: uid(24), linked: false, mic: 'open', out: false, self: false, hush: false, retry: 0 });
   const s = room.seats.get(owner);
-  return { url: new URL(`/voice?c=${room.code}&k=${s.k}`, url()).href, linked: s.linked, mic: s.mic, out: s.out, hush: s.hush, by: s.by || '' };
+  return { url: new URL(`/voice?c=${room.code}&k=${s.k}`, url()).href, linked: s.linked, mic: s.mic, out: s.out, hush: s.hush };
 }
 const byKey = (room, k) => [...room.seats].find(([, s]) => s.k === k) || [];
 function info(room, k) {
@@ -66,7 +66,8 @@ function info(room, k) {
   return { id: room.voice && room.voice.id, name: p ? p.name : 'هوست' };
 }
 function linked(room, k, muted) {
-  const [, s] = (room && byKey(room, k)) || []; if (!s) return false;
+  const [who, s] = (room && byKey(room, k)) || []; if (!s) return false;
+  if (who === 'host') cancel(room);
   if (!s.linked) s.self = false;                                                       // كتم قديم من جلسة راحت: ينفتح لحاله أول ما يدخل الصوت
   Object.assign(s, { linked: true, out: false, mic: muted ? 'muted' : 'open', retry: 0 }); room.broadcast(); return true;
 }
@@ -77,23 +78,49 @@ function unlinked(room) {
   return l.filter((x) => !(seat(room, x.o) || { linked: true }).linked);
 }
 const people = (room, id) => (room && room.voice && room.voice.id === id ? unlinked(room) : null);
-/** واحد اختار اسمه في ديسكورد. ما نصدق الطلب نفسه: نسأل صفحة جلسة عنه ونعطيها مفتاح المقعد */
+/* طلب دخول من ديسكورد. اللاعب والمتفرج يدخلون على طول، واللي اختار «الهوست» ينتظر موافقة الهوست في صفحته.
+   ما نصدق الطلب نفسه: نسأل صفحة جلسة عنه أول */
+const ASK = 300000;
+const reply = (claim, yes, more) => post('/api/claim', { claim, yes, ...more });
+const nameOf = (room, owner) => { const p = room.players.get(owner === 'host' ? room.hostPid : owner); return p ? p.name : 'هوست'; };
 async function claim(room, owner, id) {
-  const x = room && unlinked(room).find((y) => y.o === owner); if (!x) return { code: 409 };
-  const s = room.seats.get(owner); if (s.claiming) return { code: 409 };
-  s.claiming = true;
+  if (!room || !room.voice || room.voice.state !== 'ready') return 404;
+  const watch = owner === 'watch', ok = () => watch || (unlinked(room).some((y) => y.o === owner) && !room.seats.get(owner).claiming && !(owner === 'host' && room.ask));
+  if (!ok()) return 409;
+  const s = watch ? {} : room.seats.get(owner); s.claiming = true;
   try {
-    const o = await post('/api/claim', { claim: id, k: s.k });
-    if (o.o !== owner || !linked(room, s.k, o.muted)) return { code: 409 };
+    const o = await post('/api/claim', { claim: id });
+    if (o.o !== owner || !room.voice || o.id !== room.voice.id) return 404;
+    if (watch) { await reply(id, true); return 200; }
+    if (owner === 'host') {
+      if (room.refused.has(o.u)) return 403;
+      if (s.linked) return 409;
+      const x = room.ask = { id: uid(10), claim: id, u: o.u, who: String(o.who || '').slice(0, 32) };
+      x.t = setTimeout(() => cancel(room, true), ASK); x.t.unref(); room.broadcast();
+      return 200;
+    }
+    const r = await reply(id, true, { k: s.k, name: nameOf(room, owner) });
+    if (!linked(room, s.k, r.muted)) return 409;
     s.by = String(o.who || '').slice(0, 32); room.broadcast();                        // نسأله في صفحة اللعب: هذا أنت؟
-    return { code: 200, name: x.n };
-  } catch (e) { return { code: 404 }; } finally { s.claiming = false; }
+    return 200;
+  } catch (e) { return 404; } finally { s.claiming = false; }
 }
-/** رد اللاعب على «هذا أنت؟» */
-function mine(room, owner, yes) {
-  const s = room.seats.get(owner); if (!s || !s.by) return;
-  s.by = ''; if (!yes) leave(room, owner, true);
-  room.broadcast();
+/** طلب «الهوست» ينلغي: ربط صوته من صفحته، أو محد رد، أو انقفلت الغرفة */
+function cancel(room, late) { const x = room.ask; if (!x) return; room.ask = null; clearTimeout(x.t); reply(x.claim, false, { late }).catch(() => {}); room.broadcast(); }
+/** السؤال اللي يطلع في الصفحة: طلب ينتظر الهوست (ask)، أو تأكيد بعد الربط (by) */
+function asks(room, owner) {
+  if (owner === 'host' && room.ask) return [{ id: room.ask.id, who: room.ask.who, wait: true }];
+  const s = room.seats.get(owner); return s && s.by ? [{ id: 'by', who: s.by }] : [];
+}
+async function answer(room, owner, id, yes) {
+  const s = room.seats.get(owner); if (!s) return;
+  if (id === 'by') { if (!s.by) return; s.by = ''; if (!yes) leave(room, owner, true); room.broadcast(); return; }
+  const x = room.ask; if (owner !== 'host' || !x || x.id !== id) return;
+  room.ask = null; clearTimeout(x.t); if (!yes) room.refused.add(x.u); room.broadcast();
+  try {
+    const o = await reply(x.claim, yes, yes ? { k: s.k, name: nameOf(room, owner) } : {});
+    if (yes) { linked(room, s.k, o.muted); say(room, owner, 'تم، ادخل الغرفة من ديسكورد', 'ok'); }
+  } catch (e) { console.warn('[ديسكورد]', e.message); if (yes) say(room, owner, 'ما ضبطت، جرب مرة ثانية', 'warn'); }
 }
 function say(room, owner, msg, kind) {
   if (owner === 'host') for (const c of room.hosts) c.send(JSON.stringify({ t: 'toast', msg, kind }));
@@ -165,4 +192,4 @@ async function check(room) {
 }
 /** طلع من الجلسة: نفك كتمه وننسى الربط */
 function leave(room, owner, out) { const s = room.seats.get(owner); room.seats.delete(owner); if (s && s.linked && live()) post('/api/mute', { k: s.k, bye: true, out: !!out }).catch((e) => console.warn('[ديسكورد]', e.message)); }
-module.exports = { first, open, close, status, view, idle, tell, ownerOf, seat, info, linked, mic, check, leave, auto, sync, people, claim, mine };
+module.exports = { first, open, close, status, view, idle, tell, ownerOf, seat, info, linked, mic, check, leave, auto, sync, people, claim, asks, answer };

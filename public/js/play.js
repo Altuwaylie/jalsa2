@@ -68,7 +68,7 @@
   const body = h('div', { class: 'stack' });
   const coach = J.ui.coach('player');
   const boast = J.ui.boastAsk();
-  const voice = h('div', { class: 'host-slot' }), mic = (on) => J.send({ t: 'p:mic', on }), strip = J.ui.micStrip(mic), voiceAsk = J.ui.voiceAsk((yes) => J.send({ t: 'p:voiceMe', yes }));
+  const voice = h('div', { class: 'host-slot' }), mic = (on) => J.send({ t: 'p:mic', on }), strip = J.ui.micStrip(mic), voiceAsk = J.ui.voiceAsk((o) => J.send({ t: 'p:voiceMe', ...o }));
   const frame = h('div', { class: 'stack' }, strip, header, coach, voice, body);
 
   const voiceOn = (r) => r.voice && r.voice.state === 'ready';
@@ -173,7 +173,7 @@
   function render(state) {
     if (!joined) return;
     if (!root.contains(frame)) { root.textContent = ''; root.append(frame); }
-    renderHeader(state); voiceAsk(window.top === window ? state.me.seat : null); strip.sync(window.top !== window && parent.document.body.dataset.device !== 'phone' ? null : state.me.seat);   // الهوست في الكمبيوتر يشوف الشريط في صفحته
+    renderHeader(state); voiceAsk(window.top === window ? state.me.asks : null); strip.sync(window.top !== window && parent.document.body.dataset.device !== 'phone' ? null : state.me.seat);   // الهوست في الكمبيوتر يشوف الشريط في صفحته
     coach.sync(state, myId);
     boast.sync(state, myId);
     const r = state.room, v = voiceOn(r) && window.top === window && !state.game && !state.me.seat.linked && !J.ui.voiceHidden(r.voice.link) ? r.voice.link : '';

@@ -168,7 +168,7 @@
   }
   /** وش يطلع: السؤال والسطر الصغير في اللوبي، وغيرها أيقونة مايك فوق */
   const voiceMini = (v) => !!v && (v.state === 'no' || (v.state === 'ready' && (J.ui.voiceHidden(v.link) || (J.state.seat && J.state.seat.linked))));
-  const mic = (on) => send({ t: 'h:mic', on }), strip = J.ui.micStrip(mic), voiceAsk = J.ui.voiceAsk((yes) => send({ t: 'h:voiceMe', yes }));
+  const mic = (on) => send({ t: 'h:mic', on }), strip = J.ui.micStrip(mic), voiceAsk = J.ui.voiceAsk((o) => send({ t: 'h:voiceMe', ...o }));
   const voiceSheet = async () => {
     const x = J.state.room.voice;
     if (x.state === 'ready') return J.ui.voiceSheet(x, J.state.seat, J.state.room.code, async () => { if (await J.dialog({ title: 'تقفل الغرفة الصوتية؟', text: 'بتنحذف من ديسكورد ويطلع كل اللي فيها.', ok: 'اقفلها', danger: true })) send({ t: 'h:voice', on: false }); }, mic);
@@ -229,7 +229,7 @@
       order.forEach((n, i) => { const el = n === 'coach' ? coach : (slots[n] = h('div', { class: 'host-slot host-slot--' + n })); el.style.order = i; (TOP.includes(n) ? root : SIDE.includes(n) ? side : main).append(el); });
       root.prepend(strip); root.append(main, side); document.body.append(nav); setTab('play');
     }
-    document.body.dataset.device = device; strip.sync(st.seat); voiceAsk(st.seat);
+    document.body.dataset.device = device; strip.sync(st.seat); voiceAsk(st.asks);
     const setup = !!(st.game && st.game.view && st.game.view.setup);                 // لعبة يجهزها الهوست أول (مثل مافيا)
     const phase = st.game ? 'g' + st.game.id + setup : st.room.pick ? 'pick' : st.room.tour ? 'tour' + st.room.tour.i : 'lobby';
     document.body.dataset.phase = st.game ? 'game' : st.room.pick ? 'pick' : st.room.tour ? 'tour' : 'lobby';

@@ -131,7 +131,7 @@ const server = http.createServer((req, res) => {
   if (url === '/api/claim' && req.method === 'POST') {
     let body = '';
     req.on('data', (d) => { body += d; if (body.length > 500) req.destroy(); });
-    req.on('end', async () => { let b = {}; try { b = JSON.parse(body) || {}; } catch (e) { /* فاضي */ } const r = await voice.claim(rooms.get(String(b.c || '')), String(b.o || ''), String(b.claim || '')); res.writeHead(r.code, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ name: r.name })); });
+    req.on('end', async () => { let b = {}; try { b = JSON.parse(body) || {}; } catch (e) { /* فاضي */ } const code = await voice.claim(rooms.get(String(b.c || '')), String(b.o || ''), String(b.claim || '')); res.writeHead(code, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' }); res.end('{}'); });
     return;
   }
   if (url === '/api/seat') {                                         // صفحة جلسة تربط لاعب بحسابه في ديسكورد. المفتاح k سري لكل لاعب

@@ -33,6 +33,7 @@ class Room {
     this.teamCount = 2;
     this.teams = [];
     this._buildTeams();
+    this.ask = null; this.refused = new Set();   // واحد في ديسكورد اختار «الهوست» وينتظر الموافقة
     this.autoMic = {};              // gameId → false لو الهوست طفى المايك التلقائي لها
     this.seats = new Map();         // مايكات اللاعبين المربوطة بديسكورد
     this.voice = voice.first();     // غرفة ديسكورد الصوتية: ask | no | wait | ready | fail
@@ -374,12 +375,12 @@ class Room {
     const requests = [...this.requests.values()].map((r) => ({ id: r.id, name: r.name, teamId: r.teamId }));
     const joinTeams = requests.length ? this.joinableTeams().map((t) => t.id) : [];
     const hp = this.hostPid && this.players.get(this.hostPid), mine = hp ? { id: hp.id, name: hp.name, token: hp.token } : null;
-    for (const c of this.hosts) send(c, { mine, seat: voice.seat(this, 'host'), auto: voice.auto(this), requests, joinTeams, game: this.session ? this.session.envelope('host') : null });
+    for (const c of this.hosts) send(c, { mine, seat: voice.seat(this, 'host'), asks: voice.asks(this, 'host'), auto: voice.auto(this), requests, joinTeams, game: this.session ? this.session.envelope('host') : null });
     for (const c of this.tvs) send(c, { game: this.session ? this.session.envelope('tv') : null });
     for (const p of this.players.values()) {
       if (!p.conn) continue;
       send(p.conn, {
-        me: { id: p.id, teamId: p.teamId, canRename: this.canRename(p), seat: voice.seat(this, voice.ownerOf(this, p)) },
+        me: { id: p.id, teamId: p.teamId, canRename: this.canRename(p), seat: voice.seat(this, voice.ownerOf(this, p)), asks: voice.asks(this, voice.ownerOf(this, p)) },
         game: this.session ? this.session.envelope('player', p.id) : null,
       });
     }
@@ -471,7 +472,7 @@ class Room {
       case 'h:play': if (msg.on) this.hostJoin(msg.name); else if (this.hostPid) this.removePlayer(this.hostPid); break;
       case 'h:voice': if (msg.on) voice.open(this); else voice.close(this); break;
       case 'h:autoMic': { const a = voice.auto(this); if (a) this.autoMic[a.id] = !!msg.on; break; }
-      case 'h:voiceMe': voice.mine(this, 'host', !!msg.yes); return;
+      case 'h:voiceMe': voice.answer(this, 'host', String(msg.id), !!msg.yes); return;
       case 'h:mic': voice.mic(this, 'host', !!msg.on); return;
       case 'h:kick': this.removePlayer(msg.playerId); break;
       case 'h:startGame': if (this.phase === 'lobby') this.startGame(String(msg.gameId)); else throw new Error('فيه لعبة شغالة الحين'); return;
@@ -515,7 +516,7 @@ class Room {
       case 'p:boast':                                                    // وافق ننشر لقبه في ديسكورد
         try { boast(p, String(msg.id)); this.toast(p.id, 'انرسل! ثواني وينزل في ديسكورد جلسة'); } catch (e) { this.toast(p.id, e.message, 'warn'); }
         return;
-      case 'p:voiceMe': voice.mine(this, voice.ownerOf(this, p), !!msg.yes); return;
+      case 'p:voiceMe': voice.answer(this, voice.ownerOf(this, p), String(msg.id), !!msg.yes); return;
       case 'p:mic': voice.mic(this, voice.ownerOf(this, p), !!msg.on); return;
       case 'p:ready': if (this.session) this.session.markReady(p.id); break;
       case 'p:act':

@@ -166,15 +166,15 @@
     const on = seat && seat.linked && !seat.out, off = on && seat.mic !== 'open', busy = on && /ing$/.test(seat.mic), label = !on ? 'الغرفة الصوتية' : busy ? 'لحظة' : off ? 'افتح مايكك' : 'اكتم مايكك';
     return h('button', { type: 'button', class: 'icon-btn voice-btn' + (busy ? ' busy' : off ? ' off' : ''), title: label, 'aria-label': label, disabled: !!busy, onclick: () => { J.sfx.play('tap'); if (on) set(seat.mic === 'muted' || !!seat.hush); else sheet(); } }, J.icon(off ? 'mic-off' : 'mic'));
   };
-  /** أحد اختار هذا الاسم في ديسكورد: نتأكد من صاحبه */
+  /** واحد في ديسكورد اختار «الهوست»: ينتظر موافقته. أو اختار اسم لاعب: نتأكد من صاحبه */
   ui.voiceAsk = (send) => {
     let el = null, last = '';
-    return (seat) => {
-      const by = (seat && seat.by) || ''; if (by === last) return; last = by; if (el) { el.remove(); el = null; } if (!by) return;
-      const go = (yes) => () => { J.sfx.play('tap'); send(yes); };
-      el = h('div', { class: 'card stack-sm boast-ask', role: 'dialog', 'aria-label': 'ربط الصوت' }, h('div', { class: 'h2 center' }, 'هذا أنت في ديسكورد؟'), h('div', { class: 'muted center' }, `انربط صوتك بحساب «${by}»`),
-        h('div', { class: 'boast-btns' }, h('button', { type: 'button', class: 'btn btn--primary', onclick: go(true) }, J.icon('check'), 'إيه، أنا'), h('button', { type: 'button', class: 'btn btn--ghost', onclick: go(false) }, 'مو أنا')));
-      document.body.append(el);
+    return (list) => {
+      const x = (list || [])[0], id = x ? x.id : ''; if (id === last) return; last = id; if (el) { el.remove(); el = null; } if (!x) return;
+      const go = (yes) => () => { J.sfx.play('tap'); send({ id, yes }); };
+      el = h('div', { class: 'card stack-sm boast-ask', role: 'dialog', 'aria-label': 'دخول الصوت' }, h('div', { class: 'h2 center' }, x.wait ? 'فيه طلب من ديسكورد' : 'هذا أنت في ديسكورد؟'), h('div', { class: 'muted center' }, x.wait ? `حساب «${x.who}» يبي يدخل الصوت باسم الهوست. هذا أنت؟` : `انربط صوتك بحساب «${x.who}»`),
+        h('div', { class: 'boast-btns' }, h('button', { type: 'button', class: 'btn btn--primary', onclick: go(true) }, J.icon('check'), x.wait ? 'إيه، وافق' : 'إيه، أنا'), h('button', { type: 'button', class: 'btn btn--ghost', onclick: go(false) }, x.wait ? 'ارفض' : 'مو أنا')));
+      document.body.append(el); J.sfx.play('pop');
     };
   };
   /** شريط ثابت فوق مع إطار أحمر حول الشاشة، يبقى ظاهر وهو ينزل ويلعب */

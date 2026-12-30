@@ -153,6 +153,11 @@
     } };
   };
 
+  /* ───────── غرفة الجلسة الصوتية: زر يدخلك على طول، والرمز احتياط لو ما ظهرت الغرفة ───────── */
+  ui.voiceCard = (v, code) => h('div', { class: 'stack-sm voice' }, h('h3', null, J.icon('mic'), 'حياكم، لكم غرفة خاصة في ديسكورد'),
+    h('a', { class: 'btn btn--primary btn--block', href: v.link, target: '_blank', rel: 'noopener' }, J.icon('mic'), 'ادخل الغرفة الصوتية'),
+    v.help ? h('details', null, h('summary', null, 'ما ظهرت لك الغرفة؟'), h('p', null, h('a', { href: v.help, target: '_blank', rel: 'noopener' }, 'افتح روم «صوت-جلستك»'), ' واضغط الزر الأخضر واكتب الرمز ', h('b', null, code))) : null);
+
   /* ───────── جولة الألعاب ───────── */
   const gameInfo = (id) => J.cfg.games.find((g) => g.id === id) || { name: '', icon: 'dice' };
   ui.gameInfo = gameInfo;

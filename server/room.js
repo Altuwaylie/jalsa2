@@ -5,6 +5,7 @@ const { Tour, valid } = require('./tour');
 const { Ledger, computeTitles } = require('./ledger');
 const career = require('./career');
 const { boast } = require('./boast');
+const voice = require('./voice');
 const { shuffle, uid, cleanText, normalizeAr } = require('./util');
 
 class Room {
@@ -32,6 +33,7 @@ class Room {
     this.teamCount = 2;
     this.teams = [];
     this._buildTeams();
+    this.voice = voice.first();     // غرفة ديسكورد الصوتية: ask | no | wait | ready | fail
     this.lastActive = Date.now();
     this._pending = false;
   }
@@ -353,7 +355,7 @@ class Room {
       code: this.code, phase: this.phase, teams: this.teams, teamCount: this.teamCount,
       allowRename: this.allowRename, players, board: this.board(), badges: this.badgeCounts(),
       achievements: this.achievementCounts(), pendingJoins: this.requests.size,
-      pick: this.pick ? { gameId: this.pick.gameId, free: this.pick.free } : null, tour: this.tour ? this.tour.publicState() : null,
+      pick: this.pick ? { gameId: this.pick.gameId, free: this.pick.free } : null, tour: this.tour ? this.tour.publicState() : null, voice: voice.view(this),
     };
   }
   broadcast() {
@@ -455,6 +457,7 @@ class Room {
         break;
       }
       case 'h:play': if (msg.on) this.hostJoin(msg.name); else if (this.hostPid) this.removePlayer(this.hostPid); break;
+      case 'h:voice': if (msg.on) voice.open(this); else voice.close(this); break;
       case 'h:kick': this.removePlayer(msg.playerId); break;
       case 'h:startGame': if (this.phase === 'lobby') this.startGame(String(msg.gameId)); else throw new Error('فيه لعبة شغالة الحين'); return;
       case 'h:pickTeams': if (this.phase === 'lobby') this.openPick(String(msg.gameId)); break;

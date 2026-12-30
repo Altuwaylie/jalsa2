@@ -96,6 +96,7 @@ module.exports = {
   /* ───────── ديسكورد ───────── */
   discord: {
     announceUrl: 'https://jalsa.maiass511.workers.dev/api/titles',   // صفحة جلسة اللي فيها البوت. '' = بدون زر «أعلنه في ديسكورد»
+    voiceUrl: process.env.VOICE_URL || 'https://jalsa.maiass511.workers.dev/api/voice',   // غرفة صوتية لكل جلسة. '' = بدونها
   },
 
   /* ───────── العرض ───────── */

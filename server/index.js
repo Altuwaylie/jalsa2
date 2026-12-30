@@ -16,6 +16,7 @@ const { Room } = require('./room');
 const career = require('./career');
 const { recent } = require('./boast');
 const tour = require('./tour');
+const voice = require('./voice');
 const { uid } = require('./util');
 
 const ROOT = path.join(__dirname, '..');
@@ -115,6 +116,12 @@ const server = http.createServer((req, res) => {
   if (url === '/api/titles') {                                       // ألقاب نادرة أصحابها وافقوا على نشرها في ديسكورد
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(recent()));
+    return;
+  }
+  if (url === '/api/voice') {                                        // صفحة جلسة تتأكد: أي جلسة هوستها موافق على غرفة ديسكورد
+    const codes = String(new URL(req.url, 'http://x').searchParams.get('codes') || '').split(',').filter((c) => /^\d{1,8}$/.test(c));
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(voice.status(rooms, codes)));
     return;
   }
   if (url === '/config/theme.config.js') return sendFile(req, res, path.join(ROOT, 'config', 'theme.config.js'));
@@ -242,9 +249,10 @@ attach(server, (conn) => {
 setInterval(() => {
   const limit = platform.server.roomIdleMinutes * 60000;
   for (const [code, room] of rooms) {
+    voice.idle(room);
     if (!room.hasConnections() && Date.now() - room.lastActive > limit) {
       if (room.session) room.session.dispose();
-      rooms.delete(code);
+      rooms.delete(code); if (room.voice && room.voice.id) voice.tell(code);
     }
   }
 }, 60000).unref();
@@ -259,6 +267,8 @@ if (require.main === module) {
     console.log(`\n  جلسة تعمل على  http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${platform.server.port}\n`);
     console.log('   الهوست:  /host      الشاشة الكبيرة:  /tv      اللاعبون:  /play\n');
   });
+
+  setTimeout(() => voice.tell(), 30000).unref();                        // بعد إعادة التشغيل: امسح غرف الجلسات اللي راحت
 
   /* إيقاف لطيف عند SIGTERM (Cloud Run يمنح ~10 ثوان): ينهي المؤقتات ويغلق الاتصالات ثم يخرج.
      العملاء يعيدون الاتصال تلقائيا بالرمز، لكن الغرف في الذاكرة فقط (انظر README: نسخة واحدة max-instances=1). */

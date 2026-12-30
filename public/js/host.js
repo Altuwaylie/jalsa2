@@ -13,7 +13,7 @@
 
   /* كل قسم ينرسم من جديد فقط لما تتغير بياناته، فما تضيع ضغطة ولا يرمش شي */
   const slots = {};
-  const order = ['head', 'coach', 'requests', 'gamePanel', 'main', 'live', 'guide', 'tour', 'result', 'mine', 'players', 'joinme', 'games', 'titles', 'room'];
+  const order = ['head', 'coach', 'requests', 'voice', 'gamePanel', 'main', 'live', 'guide', 'tour', 'result', 'mine', 'players', 'joinme', 'games', 'titles', 'room'];
   const SIDE = ['mine', 'players', 'titles', 'room'], TOP = ['head', 'coach', 'requests'];
 
   /* ───────── نوع الجهاز: جوال (تبويبات وأزرار ثابتة تحت)، تابلت، كمبيوتر. الترتيب في globals.css حسب body[data-device] ───────── */
@@ -161,6 +161,16 @@
     return h('div', { class: 'card join-me' }, J.icon('hand'), h('div', { class: 'grow' }, h('b', null, 'تبي تلعب معهم؟'), h('div', { class: 'muted' }, 'تبقى هوست، بس تختفي عنك الأسرار عشان العدل')),
       btn('btn--primary btn--sm', 'play', 'العب معهم', { onclick: async () => { const n = await J.dialog({ title: 'وش اسمك باللعب؟', ok: 'يلا', input: { value: localStorage.getItem('jalsa.name') || '', max: 14, placeholder: 'اكتب اسمك' } }); if (n) { localStorage.setItem('jalsa.name', n); send({ t: 'h:play', on: true, name: n }); } } }));
   }
+  /** غرفة ديسكورد الصوتية: نسأل الهوست أول ما يفتح الجلسة، ولو قال لا يبقى زر صغير */
+  function voiceCard(v, code) {
+    const on = () => { J.sfx.play('tap'); send({ t: 'h:voice', on: true }); }, off = () => send({ t: 'h:voice', on: false });
+    if (v.state === 'no') return h('div', { class: 'center' }, btn('btn--sm btn--ghost', 'mic', 'افتح غرفة صوتية في ديسكورد', { onclick: on }));
+    if (v.state === 'wait') return h('div', { class: 'card join-me' }, J.icon('hourglass'), h('div', { class: 'grow' }, h('b', null, 'البوت يجهز غرفتكم الصوتية'), h('div', { class: 'muted' }, 'ثواني وتكون جاهزة')));
+    if (v.state === 'ready') return h('div', { class: 'card stack-sm' }, J.ui.voiceCard(v, code), btn('btn--sm btn--ghost', 'x', 'اقفل الغرفة الصوتية', { onclick: async () => { if (await J.dialog({ title: 'تقفل الغرفة الصوتية؟', text: 'بتنحذف من ديسكورد ويطلع كل اللي فيها.', ok: 'اقفلها', danger: true })) off(); } }));
+    const bad = v.state === 'fail';
+    return h('div', { class: 'card join-me' }, J.icon(bad ? 'alert' : 'mic'), h('div', { class: 'grow' }, h('b', null, bad ? 'ما قدرنا نفتح الغرفة الصوتية' : 'تبون غرفة صوتية خاصة في ديسكورد؟'), h('div', { class: 'muted' }, bad ? 'جرب مرة ثانية، أو كملوا بدونها' : 'للي يلعبون عن بعد. ما يدخلها إلا اللي معه رمز الجلسة')),
+      h('div', { class: 'row-sm' }, btn('btn--primary btn--sm', bad ? 'refresh' : 'check', bad ? 'جرب' : 'إيه، افتحها', { onclick: on }), btn('btn--sm btn--ghost', null, 'لا', { onclick: off })));
+  }
   /* ضغطة الهوست في صفحته تفعل صوت لوحة اللعب بعد */
   document.addEventListener('pointerdown', () => { const f = J.$('.mine-frame'); try { if (f) f.contentWindow.Jalsa.sfx.unlock(); } catch (e) { /* لسه ما حملت */ } });
 
@@ -215,6 +225,7 @@
     if (phase !== lastPhase || (tab === 'mine' && !mine)) { lastPhase = phase; const t = mine && phase !== 'lobby' && !setup ? 'mine' : 'play'; if (tab !== t) setTab(t); }
     put('mine', [mine && mine.token], mine ? () => h('iframe', { class: 'mine-frame', title: 'لوحة لعبك', allow: 'autoplay', src: `/play?r=${st.room.code}&t=${mine.token}` }) : null);
     put('joinme', [mine, st.room.players.length], !st.game && !st.room.pick ? () => joinCard(st) : null);
+    put('voice', [st.room.voice, st.room.code], st.room.voice && !st.game && !st.room.pick && !st.room.tour ? () => voiceCard(st.room.voice, st.room.code) : null);
     nav.children[2].lastChild.textContent = st.room.players.length || '';
     nav.children[1].lastChild.textContent = st.requests.length || '';
     const g = st.game, r = st.room;

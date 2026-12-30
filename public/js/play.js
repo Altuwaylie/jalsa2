@@ -68,7 +68,8 @@
   const body = h('div', { class: 'stack' });
   const coach = J.ui.coach('player');
   const boast = J.ui.boastAsk();
-  const frame = h('div', { class: 'stack' }, header, coach, body);
+  const voice = h('div', { class: 'host-slot' });
+  const frame = h('div', { class: 'stack' }, header, coach, voice, body);
 
   function renderHeader(state) {
     const p = me();
@@ -173,7 +174,8 @@
     renderHeader(state);
     coach.sync(state, myId);
     boast.sync(state, myId);
-    const r = state.room;
+    const r = state.room, v = (!state.game || state.game.stage === 'final') && window.top === window && r.voice && r.voice.state === 'ready' ? r.voice.link : '';
+    if (voice.__v !== v) { voice.__v = v; voice.textContent = ''; if (v) voice.append(h('div', { class: 'card' }, J.ui.voiceCard(r.voice, r.code))); }
     if (!state.game && r.pick) J.mountKeyed(body, 'pick:' + JSON.stringify([r.players.map((p) => [p.id, p.name, p.teamId, p.avatar]), r.teams, r.pick]), () => { body.append(h('div', { class: 'card' }, J.ui.pickBoard(r, myId))); }, {});
     else if (!state.game && r.tour) J.mountKeyed(body, J.ui.tourKey(r), () => { body.append(h('div', { class: 'card' }, J.ui.tour(r.tour, myId))); }, {});
     else if (!state.game) renderLobby(state); else renderGame(state);

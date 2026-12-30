@@ -22,12 +22,13 @@ T('الخلط يشتغل حتى لو العشوائية ثابتة', () => { con
 T('كل بطاقة بمكانها الصح بنقطة', () => {
   const h = mk(); h.toOrder(); h.st.now += 9000; h.put('a', h.seq, true); assert.ok(h.v('a').me.done); assert.strictEqual(h.v('a').me.score, null); h.put('a', [...h.seq].reverse()); assert.deepStrictEqual(h.v('a').me.hand, h.seq, 'بعد خلصت ما يتغير');
   const b = [...h.seq]; [b[0], b[1]] = [b[1], b[0]]; h.put('b', b, true); h.put('c', [null, h.seq[1]]); assert.strictEqual(h.v().stage, 'order'); assert.deepStrictEqual(h.v().placed.map((x) => x.n), [12, 12, 1]); h.next();
+  assert.strictEqual(h.v().stage, 'replay'); assert.deepStrictEqual(h.v().marks.c, [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); assert.deepStrictEqual(h.st.awards, {}, 'النقاط بعد الإعادة'); assert.deepStrictEqual(h.v('b').me.hand, b); h.put('c', h.seq); assert.strictEqual(h.v().marks.c[0], 0); h.next();
   assert.deepStrictEqual(h.st.awards, { a: 12, b: 10, c: 1 }); assert.strictEqual(h.st.finished, 1); assert.strictEqual(h.stat('a', 'time'), 9); assert.strictEqual(h.stat('b', 'near'), 2); assert.strictEqual(h.stat('b', 'tail'), 10); assert.strictEqual(h.stat('b', 'head'), 0); assert.strictEqual(h.stat('c', 'blank'), 11); assert.strictEqual(h.v('b').me.score, 10); assert.deepStrictEqual(h.v().seq, h.seq);
 });
-T('الكل خلص تطلع النتيجة على طول، والمنقطع ما يوقفهم', () => { const h = mk(); h.toOrder(); h.put('a', h.seq, true); h.put('b', h.seq, true); assert.strictEqual(h.st.finished, 0); h.off('c'); assert.strictEqual(h.st.finished, 1); });
+T('الكل خلص تطلع النتيجة على طول، والمنقطع ما يوقفهم', () => { const h = mk(); h.toOrder(); h.put('a', h.seq, true); h.put('b', h.seq, true); assert.strictEqual(h.v().stage, 'order'); h.off('c'); assert.strictEqual(h.v().stage, 'replay'); h.next(); assert.strictEqual(h.st.finished, 1); });
 T('ما ينقبل تكرار البطاقة ولا بطاقة غريبة ولا «خلصت» ناقصة', () => { const h = mk(); h.toOrder(); h.put('a', [h.seq[0], h.seq[0], 'xx', 5], true); assert.deepStrictEqual(h.v('a').me.hand.filter(Boolean), [h.seq[0]]); assert.ok(!h.v('a').me.done); h.put('a', 'x'); h.inst.onAction('zz', 'order', { order: h.seq }); });
 T('زر الهوست يمشي المراحل، والرسمات ما تتكرر في اللعبة كلها', () => {
-  const h = mk(); for (const s of ['show', 'order', 'reveal']) { h.inst.forceEnd(); assert.strictEqual(h.v().stage, s); } assert.strictEqual(h.st.finished, 1);
+  const h = mk(); for (const s of ['show', 'order', 'replay', 'reveal']) { h.inst.forceEnd(); assert.strictEqual(h.v().stage, s); } assert.strictEqual(h.st.finished, 1);
   assert.ok(R.drawings.length >= R.rounds * R.cards * 2);
 });
 let n = 0; for (const [t, f] of tests) { try { f(); n++; console.log('  ✓', t); } catch (e) { console.error('  ✗', t, '\n    ', e.message, (e.stack.split('\n').find((x) => /tadhkar.test/.test(x)) || '')); process.exitCode = 1; } }

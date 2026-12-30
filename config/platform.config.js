@@ -96,6 +96,7 @@ module.exports = {
   /* ───────── ديسكورد ───────── */
   discord: {
     announceUrl: 'https://jalsa.maiass511.workers.dev/api/titles',   // صفحة جلسة اللي فيها البوت. '' = بدون زر «أعلنه في ديسكورد»
+    callsUrl: process.env.CALLS_URL || 'https://jalsa.maiass511.workers.dev/api/calls',   // زر «ناقصكم لاعبين؟». '' = بدونه
     voiceUrl: process.env.VOICE_URL || 'https://jalsa.maiass511.workers.dev/api/voice',   // غرفة صوتية لكل جلسة. '' = بدونها
   },
 
@@ -104,5 +105,7 @@ module.exports = {
     showNumericScores: false,   // اللوحة الحية تعرض الألقاب فقط بدل الأرقام
     showPointsOnReveal: true,   // عرض توزيع نقاط الجولة والنتيجة النهائية عند الكشف
     maxAchievementChips: 3,     // أقصى عدد إنجازات تظهر جنب الاسم (والباقي يظهر كرقم)
+    tvArena: true,              // العرض الحماسي على التلفزيون (سباق الهجن والمجلس). false = يرجع التلفزيون مثل قبل بالضبط
+    tvArenaNoScore: ['mafia', 'jurhum'],      // ألعاب الأدوار السرية: بدون سباق نقاط بين الجولات
   },
 };

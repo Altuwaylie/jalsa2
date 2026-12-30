@@ -239,13 +239,31 @@
 .tdk-c.used .tdk-art{opacity:.3}
 .tdk-n{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:34px;line-height:1;color:var(--c-primary)}
 .tdk-res{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.tdk-tv .tdk-res{grid-template-columns:repeat(6,1fr);gap:.8vw;width:min(100%,96vh)}
+.tdk-tv .tdk-res{grid-template-columns:repeat(6,1fr);gap:.8vw;width:min(100% - 18px,96vh)}
 .tdk-res>div{position:relative;aspect-ratio:1;padding:9%;border-radius:var(--r-md);border:3px solid var(--c-edge);background:var(--c-surface)}
 .tdk-res>.ok{border-color:var(--c-success)}
 .tdk-res>.no{border-color:var(--c-danger)}
 .tdk-res b{position:absolute;top:-6px;inset-inline-start:-6px;min-width:26px;height:26px;padding:0 5px;display:grid;place-items:center;border-radius:99px;background:var(--c-text);color:var(--c-text-inverse);font-size:16px;line-height:1}
 .tdk-res .ok b{background:var(--c-success)}.tdk-res .no b{background:var(--c-danger)}
-.tdk-res small{position:absolute;bottom:-5px;inset-inline-end:-5px;width:42%;aspect-ratio:1;padding:3px;border-radius:var(--r-md);border:2px solid var(--c-danger);background:var(--c-surface)}
+.tdk-res small{position:absolute;top:-8px;inset-inline-end:-6px;width:46%;aspect-ratio:1;padding:3px;display:grid;place-items:center;border-radius:10px;border:2px solid var(--c-danger);background:var(--c-surface);color:var(--c-danger);font-weight:700;font-size:16px;line-height:1}
+.tdk-res small.fine{width:28px;border-radius:50%;background:var(--c-success);border-color:var(--c-success);color:var(--c-text-inverse)}.tdk-res small.fine .ic{width:100%;height:100%}
+.tdk-re{position:absolute;inset:0;padding:9%;border-radius:var(--r-lg);background:var(--c-surface);border:5px solid var(--c-edge);box-shadow:0 8px 0 var(--c-edge)}
+.tdk-re.in{animation:tdk-in .16s ease both}
+.tdk-re.ok{border-color:var(--c-success);animation:tdk-ok .4s ease both}
+.tdk-re.no{border-color:var(--c-danger);animation:tdk-no .42s ease both}
+@keyframes tdk-ok{0%{transform:scale(.94)}45%{transform:scale(1.07)}100%{transform:none}}
+@keyframes tdk-no{0%{transform:rotateY(80deg)}45%{transform:rotateY(0) translateX(-9px)}65%{transform:translateX(8px)}85%{transform:translateX(-4px)}100%{transform:none}}
+.tdk-q{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:calc(var(--w)*.4);line-height:1;color:var(--c-edge)}
+.tdk-tag{position:absolute;top:-18px;inset-inline-start:-18px;width:64px;height:64px;padding:10px;display:grid;place-items:center;border-radius:50%;background:var(--c-success);color:var(--c-text-inverse)}
+.tdk-re.no .tdk-tag{background:var(--c-danger)}.tdk-tag .ic{width:100%;height:100%}
+.tdk-mine{position:absolute;bottom:-16px;inset-inline-end:-16px;width:40%;aspect-ratio:1;padding:8px;display:grid;place-items:center;border-radius:var(--r-md);border:4px solid var(--c-danger);background:var(--c-surface);font-weight:700}
+.tdk-mine::after{content:"";position:absolute;inset:0;background:linear-gradient(to top right,transparent 47%,var(--c-danger) 47.5%,var(--c-danger) 52.5%,transparent 53%)}
+.tdk-dots.big i{width:18px;height:18px}.tdk-dots i.ok{background:var(--c-success);border-color:var(--c-success)}.tdk-dots i.no{background:var(--c-danger);border-color:var(--c-danger)}
+.tdk-c,.tdk-s1.full{touch-action:none}
+.tdk-c,.tdk-s1{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tdk-c.lift,.tdk-s1.lift{opacity:.25}
+.tdk-s1.over{border:3px solid var(--c-gold-edge);background:var(--c-gold);transform:scale(1.12);z-index:2}
+.tdk-ghost{position:fixed;z-index:80;left:0;top:0;padding:8px;border-radius:var(--r-md);background:var(--c-surface);border:3px solid var(--c-gold-edge);box-shadow:0 12px 26px color-mix(in srgb,var(--c-text) 35%,transparent);pointer-events:none}
 .tdk-tv{width:100%;display:flex;flex-direction:column;align-items:center;gap:2vh}
 .tdk-men{display:flex;flex-wrap:wrap;justify-content:center;gap:.5em}
 .tdk-man{display:inline-flex;align-items:center;gap:.5em;padding:.2em .9em .2em .3em;border-radius:99px;border:2px solid var(--c-edge);background:var(--c-surface);font-weight:700}
@@ -306,31 +324,102 @@
       free(); paint(); later();
     }
     function tap(id) {
-      if (over) return;
+      if (over || skip) return;
       const at = hand.indexOf(id);
       if (at >= 0) { hand[at] = null; now = at; J.sfx.play('tap'); paint(); later(); return; }
       if (now < 0) return;
       hand[now] = id; J.sfx.play('pop'); changed();
     }
-    function slot(i) { if (over) return; J.sfx.play('tap'); if (hand[i]) { hand[i] = null; later(); } now = i; paint(); }
+    function slot(i) { if (over || skip) return; J.sfx.play('tap'); if (hand[i]) { hand[i] = null; later(); } now = i; paint(); }
     function paint() {
       seq.forEach((el, i) => {
         const id = hand[i], k = (id || '-') + (i === now);
         if (el.__k === k) return; el.__k = k;
-        el.className = 'tdk-s1' + (id ? ' full' : i === now ? ' now' : ''); el.textContent = ''; el.append(id ? draw(id) : String(i + 1));
+        el.className = 'tdk-s1' + (el.classList.contains('over') ? ' over' : '') + (id ? ' full' : i === now ? ' now' : ''); el.textContent = ''; el.append(id ? draw(id) : String(i + 1));
       });
       cards.forEach((el) => { const at = hand.indexOf(el.dataset.id); el.classList.toggle('used', at >= 0); el.lastChild.textContent = at >= 0 ? at + 1 : ''; });
       done.disabled = hand.includes(null);
     }
+    /* السحب: من البطاقات أو من خانة مليانة إلى أي خانة. لو الخانة مليانة تتبادل أو ترجع القديمة لمكانها */
+    let skip = false;
+    const drop = (id, i) => {
+      const from = hand.indexOf(id), old = hand[i];
+      if (from === i) return;
+      if (from >= 0) hand[from] = old || null;
+      hand[i] = id; if (from < 0 || old === null) now = hand.indexOf(null, i); if (now < 0) now = hand.indexOf(null);
+      J.sfx.play('pop'); changed();
+    };
+    function drag(el, getId) {
+      el.addEventListener('pointerdown', (e) => {
+        const id = getId(); if (over || !id || (e.pointerType === 'mouse' && e.button)) return;
+        const x0 = e.clientX, y0 = e.clientY, lift = e.pointerType === 'mouse' ? 0 : 34; let ghost = null, hit = -1, w = 0;
+        const spot = (x, y) => {                                           // أقرب خانة للبطاقة وهي مرفوعة
+          let best = -1, d = 1e9;
+          seq.forEach((s, i) => { const r = s.getBoundingClientRect(), dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), q = Math.hypot(dx, dy); if (q < d) { d = q; best = i; } });
+          return d < 26 ? best : -1;
+        };
+        const move = (ev) => {
+          if (ev.pointerId !== e.pointerId) return;
+          const x = ev.clientX, y = ev.clientY - lift;
+          if (!ghost) {
+            if (Math.hypot(x - x0, ev.clientY - y0) < 9) return;
+            w = Math.max(58, cards[0].getBoundingClientRect().width); ghost = h('div', { class: 'tdk-ghost', style: `width:${w}px;height:${w}px` }, draw(id)); document.body.append(ghost); el.classList.add('lift'); J.sfx.play('tap');
+          }
+          ev.preventDefault();
+          ghost.style.transform = `translate(${x - w / 2}px,${y - w / 2}px) rotate(-4deg)`;
+          const k = spot(x, y); if (k !== hit) { if (hit >= 0) seq[hit].classList.remove('over'); hit = k; if (k >= 0) seq[k].classList.add('over'); }
+        };
+        const stop = (ev) => {
+          if (ev.pointerId !== e.pointerId) return;
+          removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop);
+          if (!ghost) return;
+          ghost.remove(); el.classList.remove('lift'); if (hit >= 0) seq[hit].classList.remove('over');
+          skip = true; setTimeout(() => { skip = false; }, 60);            // الضغطة اللي تجي بعد السحب ما تنحسب
+          if (ev.type === 'pointerup' && hit >= 0 && !over) drop(id, hit);
+        };
+        addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+      });
+    }
+    cards.forEach((el) => drag(el, () => el.dataset.id)); seq.forEach((el, i) => drag(el, () => hand[i]));
+
     const tick = setInterval(() => { if (!bar.isConnected) { clearInterval(tick); return; } if (v0.endsAt - J.now() < 350) push(false); }, 90);       // خلص الوقت: نرسل اللي وصل له
     paint();
+    return () => {};
+  }
+
+  /** الإعادة: تطلع البطاقة اللي حطها، ثم صح مع صوت، أو غلط وتطلع الصورة الأصلية وجنبها اختياره */
+  function replaying(root, v0, tv) {
+    const { at, step } = v0.replay, hand = tv ? null : v0.me.hand, N = v0.total;
+    const text = h('div', { class: 'h2 center' }, tv ? 'نشوف كم جبتوا' : 'نشوف كم جبت'), slot = h('div', { class: 'tdk-slot' }), dots = h('div', { class: 'tdk-dots big' }, Array.from({ length: N }, () => h('i')));
+    const box = h('div', { class: 'tdk-stage' }, text, slot, dots); root.append(box);
+    let i = -1, shown = false, hits = 0;
+    const card = (cls, ...x) => { slot.textContent = ''; slot.append(h('div', { class: 'tdk-re ' + cls }, ...x)); };
+    card('', h('span', { class: 'tdk-q' }, '؟'));
+    const verdict = (k, quiet) => {
+      const ok = tv || hand[k] === v0.seq[k];
+      if (!tv) { if (ok) hits++; dots.children[k].className = ok ? 'ok' : 'no'; } else dots.children[k].className = 'on';
+      if (quiet) return;
+      if (tv) { card('in', draw(v0.seq[k])); J.sfx.play('pop'); return; }
+      J.sfx.play(ok ? 'correct' : 'wrong');
+      if (ok) card('ok', draw(v0.seq[k]), h('span', { class: 'tdk-tag' }, J.icon('check')));
+      else card('no', draw(v0.seq[k]), h('span', { class: 'tdk-tag' }, J.icon('x')), h('span', { class: 'tdk-mine' }, hand[k] ? draw(hand[k]) : h('small', null, 'فاضية')));
+      text.textContent = ok ? `صح! معك ${hits}` : hand[k] ? 'كانت هذي، والصغيرة اختيارك' : 'كانت هذي، وتركتها فاضية';
+    };
+    const paint = () => {
+      if (!box.isConnected) { clearInterval(tick); return; }
+      const t = J.now() - at, k = Math.min(N - 1, Math.floor(t / step));
+      if (t < 0) return;
+      while (i < k) { if (i >= 0 && !shown) verdict(i, true); i++; shown = false; if (i === k && !tv) { card('in', hand[i] ? draw(hand[i]) : h('span', { class: 'tdk-q' }, '؟')); text.textContent = `الخانة ${i + 1}`; } }
+      if (!shown && t - i * step >= (tv ? 0 : step * 0.34)) { shown = true; if (tv) text.textContent = `البطاقة ${i + 1}`; verdict(i); }
+    };
+    const tick = setInterval(paint, 30); paint();
     return () => {};
   }
 
   /** الترتيب الصح، ومعه جواب اللاعب */
   const result = (v, hand) => h('div', { class: 'tdk-res' }, v.seq.map((id, i) => {
     const mine = hand && hand[i], ok = mine === id;
-    return h('div', { class: hand ? (ok ? 'ok' : 'no') : '' }, draw(id), h('b', null, i + 1), hand && !ok && mine ? h('small', { title: 'اللي حطيته أنت' }, draw(mine)) : null);
+    return h('div', { class: hand ? (ok ? 'ok' : 'no') : '' }, draw(id), h('b', null, i + 1), hand ? h('small', { class: ok ? 'fine' : '' }, ok ? J.icon('check') : mine ? draw(mine) : '؟') : null);
   }));
 
   J.games.tadhkar = {
@@ -338,8 +427,8 @@
       goal: '12 بطاقة مرسومة تمر قدامك وحدة وحدة. احفظ ترتيبها، وبعدها رتبها من ذاكرتك.',
       steps: [
         { icon: 'eye', text: 'كل بطاقة تطلع ثانية وحدة بس، وما ترجع. ركز من أول وحدة!' },
-        { icon: 'hand', text: 'بعدها تطلع البطاقات كلها ملخبطة. اضغطها بالترتيب خلال 20 ثانية، وكل ضغطة تنزل في الخانة الذهبية.' },
-        { icon: 'refresh', text: 'غلطت؟ اضغط البطاقة مرة ثانية ترجع. وتقدر تضغط أي خانة وتعبيها أول، مثل آخر بطاقة تذكرها.' },
+        { icon: 'hand', text: 'بعدها تطلع البطاقات ملخبطة وعندك 20 ثانية. اضغطها بالترتيب، أو اسحب أي بطاقة وحطها على الرقم اللي تبيه.' },
+        { icon: 'refresh', text: 'ابدا باللي تذكره، حتى لو كان آخر رقم. وغلطت؟ اضغط البطاقة ترجع، أو اسحبها لرقم ثاني.' },
       ],
       win: 'كل بطاقة بمكانها الصح بنقطة. جبت 12 من 12؟ ذاكرتك فولاذ.',
     },
@@ -348,13 +437,15 @@
       const m = role === 'player' && v.me;
       if (v.stage === 'ready') return { text: 'ركزوا، البطاقات جاية', icon: 'eye', mine: !!m };
       if (v.stage === 'show') return { text: 'احفظ الترتيب!', icon: 'eye', mine: !!m };
-      if (m) return m.done ? { text: 'خلصت! ننتظر الباقين', icon: 'hourglass' } : { text: 'رتبها مثل ما طلعت', icon: 'hand', mine: true };
+      if (v.stage === 'replay') return { text: m ? 'نشوف كم جبت' : 'نشوف كم جبتوا', icon: 'eye' };
+      if (m) return m.done ? { text: 'خلصت! ننتظر الباقين', icon: 'hourglass' } : { text: 'رتبها مثل ما طلعت', sub: 'اضغط أو اسحب', icon: 'hand', mine: true };
       return { text: 'اللاعبين يرتبون البطاقات', icon: 'hourglass' };
     },
 
     player(root, ctx) {
       const v = ctx.view; if (!v || !v.me) return;
-      if (v.stage === 'reveal') { J.mountKeyed(root, 'reveal', () => { root.append(h('div', { class: 'tdk-play' }, h('div', { class: 'win-banner stage-in', style: 'font-size:26px' }, J.icon(v.me.score === v.total ? 'crown' : 'target'), v.me.score === v.total ? 'كلها صح! ذاكرة فولاذ' : `جبت ${v.me.score} من ${v.total}`), h('div', { class: 'center muted' }, 'هذا الترتيب الصح، والصغيرة هي اللي حطيتها أنت'), result(v, v.me.hand))); return () => {}; }, ctx); return; }
+      if (v.stage === 'reveal') { J.mountKeyed(root, 'reveal', () => { root.append(h('div', { class: 'tdk-play' }, h('div', { class: 'win-banner stage-in', style: 'font-size:26px' }, J.icon(v.me.score === v.total ? 'crown' : 'target'), v.me.score === v.total ? 'كلها صح! ذاكرة فولاذ' : `جبت ${v.me.score} من ${v.total}`), h('div', { class: 'center muted' }, 'هذا الترتيب الصح، والمربع الصغير فوق هو اختيارك'), result(v, v.me.hand))); return () => {}; }, ctx); return; }
+      if (v.stage === 'replay') { J.mountKeyed(root, 'replay', () => replaying(root, v, false), ctx); return; }
       if (v.stage === 'order' && !v.me.done) { J.mountKeyed(root, 'order' + v.endsAt, () => ordering(root, v), ctx); return; }
       if (v.stage === 'order') {
         J.mountKeyed(root, 'wait', () => {
@@ -372,6 +463,7 @@
       if (v.stage === 'order') {
         J.mountKeyed(root, 'order', () => { const box = h('div'); wrap(secs(v.endsAt, v.length), h('div', { class: 'h2' }, 'رتبوها مثل ما طلعت'), box); return (c) => { box.textContent = ''; box.append(men(c.view)); }; }, ctx); return;
       }
+      if (v.stage === 'replay') { J.mountKeyed(root, 'replay', () => replaying(wrap(), v, true), ctx); return; }
       J.mountKeyed(root, 'show', () => showing(wrap()), ctx);
     },
   };

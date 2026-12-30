@@ -42,11 +42,11 @@
   const share = async (code) => { const url = J.joinUrl(code); if (navigator.share) { try { await navigator.share({ title: 'جلسة', text: 'ادخل معنا، رمز الجلسة ' + code, url }); return; } catch (e) { if (e.name === 'AbortError') return; } } J.copy(url); };
   function header(st) {
     const code = st.room.code;
-    if (phone()) return h('div', { class: 'host-bar' }, J.icon('jalsa'), h('span', { class: 'muted' }, 'الرمز'), h('b', { class: 'room-code grow' }, code), voiceIcon(st), btn('btn--sm btn--primary', 'send', 'ادع الشلة', { onclick: () => share(code) }));
+    if (phone()) return h('div', { class: 'host-bar' }, J.icon('jalsa'), h('span', { class: 'muted' }, 'الرمز'), h('b', { class: 'room-code grow' }, code), voiceIcon(st), callIcon(st), btn('btn--sm btn--primary', 'send', 'ادع الشلة', { onclick: () => share(code) }));
     return h('div', { class: 'host-head card' },
       J.logo('لوحة الهوست'),
       h('div', { class: 'host-code' }, h('span', { class: 'muted' }, 'رمز الجلسة'), h('b', { class: 'room-code' }, code)),
-      h('div', { class: 'row host-links' }, voiceIcon(st), voiceManage(st, 'btn--sm btn--ghost'),
+      h('div', { class: 'row host-links' }, voiceIcon(st), callIcon(st), voiceManage(st, 'btn--sm btn--ghost'),
         h('a', { class: 'btn btn--gold btn--sm', href: J.tvUrl(code), target: '_blank', rel: 'noopener' }, J.icon('tv'), 'شاشة التلفزيون'),
         btn('btn--sm', 'link', 'انسخ رابط الدخول', { onclick: () => J.copy(J.joinUrl(code)) }),
         btn('btn--sm btn--ghost', 'plus', 'جلسة جديدة', { onclick: newRoom }), btn('btn--sm btn--ghost', 'exit', 'اقفل الجلسة', { onclick: endRoom })));
@@ -55,7 +55,7 @@
   function roomCard(st) {
     const code = st.room.code;
     return h('div', { class: 'card stack center host-room' }, h('div', { class: 'h2' }, 'خلهم يمسحون ويدخلون'), J.qr(J.qrUrl(code)), h('b', { class: 'room-code' }, code),
-      btn('btn--primary btn--block', 'send', 'أرسل رابط الدخول', { onclick: () => share(code) }), h('a', { class: 'btn btn--gold btn--block', href: J.tvUrl(code), target: '_blank', rel: 'noopener' }, J.icon('tv'), 'افتح شاشة التلفزيون'), voiceManage(st, 'btn--block'), btn('btn--block', 'plus', 'جلسة جديدة', { onclick: newRoom }), btn('btn--block btn--ghost', 'exit', 'اقفل الجلسة', { onclick: endRoom }));
+      btn('btn--primary btn--block', 'send', 'أرسل رابط الدخول', { onclick: () => share(code) }), h('a', { class: 'btn btn--gold btn--block', href: J.tvUrl(code), target: '_blank', rel: 'noopener' }, J.icon('tv'), 'افتح شاشة التلفزيون'), callManage(st), voiceManage(st, 'btn--block'), btn('btn--block', 'plus', 'جلسة جديدة', { onclick: newRoom }), btn('btn--block btn--ghost', 'exit', 'اقفل الجلسة', { onclick: endRoom }));
   }
 
   /* ───────── وش يصير الحين: نفس اللي على الشاشة الكبيرة، عشان الهوست يعرف الدور عند مين وكل شي بدون ما يلف راسه ───────── */
@@ -193,6 +193,14 @@
     if (await J.dialog({ title: 'تفتح غرفة صوتية في ديسكورد؟', text: 'خاصة بهذي الجلسة، للي يلعبون عن بعد.', ok: 'افتحها' })) send({ t: 'h:voice', on: true });
   };
   const voiceIcon = (st) => { const v = st.room.voice; return voiceMini(v) || (v && v.state === 'ready' && (st.game || st.seat.linked)) ? J.ui.voiceButton(st.seat, voiceSheet, mic) : null; };
+  /** «ناقصكم لاعبين؟» جنب المايك: يعلن الجلسة في روم «مين يلعب» بعد ما يأكد الهوست */
+  const callUp = async () => {
+    const c = J.state.call; if (!c || c.busy) return; J.sfx.play('tap');
+    if (c.on) { if (await J.dialog({ title: 'اكتمل عددكم؟', text: 'جلستكم معلنة الحين في «مين يلعب» بديسكورد. إذا اكتفيتوا نقفل الإعلان.', ok: 'اكتفينا', cancel: 'خله' })) send({ t: 'h:call', on: false }); return; }
+    if (await J.dialog({ title: 'ناقصكم لاعبين؟', text: 'كل ما زاد العدد زاد الحماس! نعلن جلستكم في روم «مين يلعب» بديسكورد مع رمزها، وأي واحد يشوفها يقدر يدخل معكم.', ok: 'يلا، نادهم', cancel: 'مو الحين' })) send({ t: 'h:call', on: true });
+  };
+  const callIcon = (st) => { const c = st.call; if (!c || (c.full && !c.on)) return null; const t = c.on ? 'جلستكم معلنة في ديسكورد' : 'ناقصكم لاعبين؟'; return h('button', { type: 'button', class: 'icon-btn voice-btn call-btn' + (c.on ? ' live' : c.busy ? ' busy' : ''), title: t, 'aria-label': t, disabled: !!c.busy, onclick: callUp }, J.icon('megaphone')); };
+  const callManage = (st) => (st.call && (st.call.on || !st.call.full) ? btn('btn--block', 'megaphone', st.call.on ? 'جلستكم معلنة في ديسكورد' : 'ناقصكم لاعبين؟', { onclick: callUp, disabled: st.call.busy }) : null);
   const voiceManage = (st, cls) => (st.seat && st.seat.linked ? btn(cls, 'door', 'الغرفة الصوتية', { onclick: voiceSheet }) : null);
   /** غرفة ديسكورد الصوتية: نسأل الهوست أول ما يفتح الجلسة */
   function voiceCard(v, code) {
@@ -265,8 +273,8 @@
     nav.children[2].lastChild.textContent = st.room.players.length || '';
     nav.children[1].lastChild.textContent = st.requests.length || '';
     const g = st.game, r = st.room;
-    put('head', [r.code, phone(), r.voice, !!g, voiceMini(r.voice), st.seat], () => header(st));
-    put('room', [r.code, J.origin, st.seat && st.seat.linked], phone() ? () => roomCard(st) : null);
+    put('head', [r.code, phone(), r.voice, !!g, voiceMini(r.voice), st.seat, st.call], () => header(st));
+    put('room', [r.code, J.origin, st.seat && st.seat.linked, st.call], phone() ? () => roomCard(st) : null);
     coach.sync(st);
     put('requests', [st.requests, st.joinTeams, r.teams], st.requests.length ? () => requests(st) : null);
     const mod = g && J.games[g.id];

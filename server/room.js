@@ -6,6 +6,7 @@ const { Ledger, computeTitles } = require('./ledger');
 const career = require('./career');
 const { boast } = require('./boast');
 const voice = require('./voice');
+const calls = require('./calls');
 const { shuffle, uid, cleanText, normalizeAr } = require('./util');
 
 class Room {
@@ -37,6 +38,7 @@ class Room {
     this.autoMic = {};              // gameId → false لو الهوست طفى المايك التلقائي لها
     this.seats = new Map();         // مايكات اللاعبين المربوطة بديسكورد
     this.voice = voice.first();     // غرفة ديسكورد الصوتية: ask | no | wait | ready | fail
+    this.call = null; this.callAt = 0;           // إعلان «ناقصكم لاعبين؟» في ديسكورد
     this.lastActive = Date.now();
     this._pending = false;
   }
@@ -375,7 +377,7 @@ class Room {
     const requests = [...this.requests.values()].map((r) => ({ id: r.id, name: r.name, teamId: r.teamId }));
     const joinTeams = requests.length ? this.joinableTeams().map((t) => t.id) : [];
     const hp = this.hostPid && this.players.get(this.hostPid), mine = hp ? { id: hp.id, name: hp.name, token: hp.token } : null;
-    for (const c of this.hosts) send(c, { mine, seat: voice.seat(this, 'host'), asks: voice.asks(this, 'host'), auto: voice.auto(this), requests, joinTeams, game: this.session ? this.session.envelope('host') : null });
+    for (const c of this.hosts) send(c, { mine, seat: voice.seat(this, 'host'), asks: voice.asks(this, 'host'), auto: voice.auto(this), call: calls.view(this), requests, joinTeams, game: this.session ? this.session.envelope('host') : null });
     for (const c of this.tvs) send(c, { game: this.session ? this.session.envelope('tv') : null });
     for (const p of this.players.values()) {
       if (!p.conn) continue;
@@ -438,7 +440,7 @@ class Room {
 
   /** الهوست قفل الجلسة: نحذف غرفة ديسكورد ونفتح مايكات الكل، ونبلغ اللاعبين */
   end() {
-    voice.close(this);
+    voice.close(this); calls.close(this, true);
     if (this.session) this.session.dispose();
     const m = JSON.stringify({ t: 'ended' });
     for (const c of this._allConns()) { try { c.send(m); c.close(1000); } catch (e) { /* مقفول */ } }
@@ -470,6 +472,7 @@ class Room {
         break;
       }
       case 'h:play': if (msg.on) this.hostJoin(msg.name); else if (this.hostPid) this.removePlayer(this.hostPid); break;
+      case 'h:call': if (msg.on) calls.open(this); else calls.close(this); break;
       case 'h:voice': if (msg.on) voice.open(this); else voice.close(this); break;
       case 'h:autoMic': { const a = voice.auto(this); if (a) this.autoMic[a.id] = !!msg.on; break; }
       case 'h:voiceMe': voice.answer(this, 'host', String(msg.id), !!msg.yes); return;

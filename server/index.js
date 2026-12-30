@@ -18,6 +18,7 @@ const { recent } = require('./boast');
 const estimate = require('./estimate');
 const tour = require('./tour');
 const voice = require('./voice');
+const calls = require('./calls');
 const { uid } = require('./util');
 
 const ROOT = path.join(__dirname, '..');
@@ -117,6 +118,11 @@ const server = http.createServer((req, res) => {
   if (url === '/api/titles') {                                       // ألقاب نادرة أصحابها وافقوا على نشرها في ديسكورد
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(recent()));
+    return;
+  }
+  if (url === '/api/calls') {                                        // جلسات هوستها يبي لاعبين زيادة
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(calls.list(rooms)));
     return;
   }
   if (url === '/api/voice') {                                        // صفحة جلسة تتأكد: أي جلسة هوستها موافق على غرفة ديسكورد
@@ -270,9 +276,10 @@ let minute = 0;
 setInterval(() => {
   minute += 1;
   if (minute % 5 === 0 && [...rooms.values()].some((r) => r.voice && r.voice.id)) voice.tell();      // غرف قديمة باقية، أو كتم ما انفك عن أحد
+  if (minute % 10 === 0) calls.probe();
   const limit = platform.server.roomIdleMinutes * 60000;
   for (const [code, room] of rooms) {
-    voice.idle(room); voice.check(room);
+    voice.idle(room); voice.check(room); calls.check(room);
     if (!room.hasConnections() && Date.now() - room.lastActive > limit) {
       if (room.session) room.session.dispose();
       rooms.delete(code); if (room.voice && room.voice.id) voice.tell(code);
@@ -291,7 +298,7 @@ if (require.main === module) {
     console.log('   الهوست:  /host      الشاشة الكبيرة:  /tv      اللاعبون:  /play\n');
   });
 
-  setTimeout(() => voice.tell(), 30000).unref();                        // بعد إعادة التشغيل: امسح غرف الجلسات اللي راحت
+  setTimeout(() => { voice.tell(); calls.probe(); }, 30000).unref();                        // بعد إعادة التشغيل: امسح غرف الجلسات اللي راحت
 
   /* إيقاف لطيف عند SIGTERM (Cloud Run يمنح ~10 ثوان): ينهي المؤقتات ويغلق الاتصالات ثم يخرج.
      العملاء يعيدون الاتصال تلقائيا بالرمز، لكن الغرف في الذاكرة فقط (انظر README: نسخة واحدة max-instances=1). */

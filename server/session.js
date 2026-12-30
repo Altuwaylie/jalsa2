@@ -368,6 +368,14 @@ class GameSession {
     this.room.broadcast();
   }
 
+  /** مجموع نقاط اللعبة قبل هذي الجولة وبعدها، لسباق النقاط في التلفزيون. ألعاب الأدوار السرية بدونه */
+  _score() {
+    const d = this.platform.display;
+    if (!d.tvArena || (d.tvArenaNoScore || []).includes(this.mod.id)) return null;
+    const ids = [...this.participants].filter((id) => this.room.players.has(id)), now = Object.fromEntries(ids.map((id) => [id, this.gameLedger.points(id)]));
+    return { now, was: Object.fromEntries(ids.map((id) => [id, now[id] - this.roundLedger.points(id)])) };
+  }
+
   envelope(role, pid) {
     const g = {
       id: this.mod.id, name: this.mod.name, icon: this.mod.icon,
@@ -384,7 +392,7 @@ class GameSession {
       const viewRole = role === 'player' && g.participant ? 'player' : (role === 'host' && (this.mod.hostSafe || !this.hostPlays()) ? 'host' : 'tv');
       try { g.view = tidy(this.instance.view(viewRole, pid)); } catch (e) { console.error('[view]', e); }
     }
-    if (this.stage === 'reveal') { g.roundResult = this.roundResult; g.auto = this.auto; }
+    if (this.stage === 'reveal') { g.roundResult = this.roundResult; g.auto = this.auto; if (role === 'tv') g.score = this._score(); }
     if (this.stage === 'final') g.final = this.final;
     return g;
   }

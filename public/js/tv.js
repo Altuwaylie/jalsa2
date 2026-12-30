@@ -22,7 +22,7 @@
   const main = h('div', { class: 'tv-main' });
   const coach = J.ui.coach('tv');
   const rail = h('aside', { class: 'tv-rail' });
-  root.append(head, coach, main, rail);
+  root.append(head, coach, main, rail, J.arena.el);
   let qrSig = '';
   /** باركود دايم على جنب وقت اللعب: اللي يوصل متأخر يمسحه والهوست يقبله بدون ما توقف اللعبة */
   function renderRail(state) {
@@ -49,6 +49,7 @@
       h('span', { class: 'logo' }, J.icon('jalsa'), h('span', { class: 'logo-text' }, 'جلسة')),
       h('div', { class: 'grow' }),
       g ? h('div', { class: 'tv-now' }, J.icon(g.icon), h('b', null, g.name), state.room.tour ? h('span', { class: 'tour-tag' }, `اللعبة ${state.room.tour.i + 1} من ${state.room.tour.games.length}`) : null, h('span', null, g.stage !== 'final' ? `الجولة ${g.round} من ${g.totalRounds}` : 'النتيجة النهائية')) : '',
+      J.arena.allowed() ? h('button', { class: 'icon-btn arena-btn' + (J.arena.on() ? '' : ' off'), title: J.arena.on() ? 'اطف العرض الحماسي' : 'شغل العرض الحماسي', 'aria-label': 'شغل أو اطف العرض الحماسي', onclick: () => { J.arena.toggle(); renderHead(J.state); fit(); } }, J.icon('sparkles')) : '',
       h('button', { class: 'icon-btn', title: 'الصوت', 'aria-label': 'شغل أو اكتم الصوت', onclick: (e) => { const m = J.sfx.toggle(); e.currentTarget.replaceChildren(J.icon(m ? 'volume-off' : 'volume')); } }, J.icon(J.sfx.muted ? 'volume-off' : 'volume')));
   }
 
@@ -127,20 +128,25 @@
     if (!state.game && r.pick) J.mountKeyed(main, 'pick:' + JSON.stringify([r.players.map((p) => [p.id, p.name, p.teamId, p.avatar]), r.teams, r.pick]), () => full(J.ui.pickBoard(r)), {});
     else if (!state.game && r.tour) J.mountKeyed(main, J.ui.tourKey(r), () => full(J.ui.tour(r.tour)), {});
     else if (!state.game) renderLobby(state); else renderGame(state);
+    J.arena.sync(state);
     fit();
-    clearTimeout(fitT); fitT = setTimeout(fit, 700);      // مرة ثانية بعد ما تخلص الحركات
+    clearTimeout(fitT); fitT = setTimeout(() => fit(), 700);      // مرة ثانية بعد ما تخلص الحركات
   }
   let fitT = 0;
   /** الشاشة ما فيها تمرير: لو المحتوى أطول من المساحة (لاعبين كثير أو سؤال طويل) نصغره لين يكفي */
-  function fit() {
+  function fit(tight) {
+    const arena = J.arena.el; let bad = false; arena.style.zoom = tight === 1 ? 0.7 : '';
     main.querySelectorAll('.tv-split>*, .guide--tv, .tv-people, .tv-lobby>.join-panel, .tv-main>.tv-stage').forEach((el) => {
       let z = 1;
       el.style.zoom = '';
       const box = el.classList.contains('guide--tv') || el.classList.contains('join-panel') ? main : el;
-      const over = () => (box === main ? el.getBoundingClientRect().height > main.clientHeight + 2 || main.scrollHeight > main.clientHeight + 26 : el.scrollHeight > el.clientHeight + (el.querySelector('.rank,[data-fit]') ? 2 : 26));
+      const over = () => (box === main ? el.getBoundingClientRect().height > main.clientHeight + 2 || main.scrollHeight > main.clientHeight + 26 : el.scrollHeight > el.clientHeight + (el.querySelector('.rank,[data-fit]') || document.body.classList.contains('arena-on') ? 2 : 26));
       while (over() && z > 0.45) { z -= 0.05; el.style.zoom = z; }
+      if (z <= 0.451 && over()) bad = true;
     });
+    if (bad && tight !== 1 && !arena.classList.contains('hidden')) fit(1);                 // شاشة قصيرة وعدد كبير: المحتوى أهم من العرض
   }
-  addEventListener('resize', fit);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  J.arena.onLayout = () => { fit(); setTimeout(() => fit(), 200); clearTimeout(fitT); fitT = setTimeout(() => fit(), 700); };
+  addEventListener('resize', () => fit());
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fit());
 })();

@@ -117,7 +117,7 @@
       const v = ctx.view; if (!v) return;
       if (v.stage === 'reveal') {
         J.mountKeyed(root, 'reveal', () => {
-          root.append(h('div', { class: 'muted' }, 'الكلمة كانت'), wordTiles(v.word, true), acceptedChips(v), rankingList(v, true));
+          root.append(h('div', { class: 'muted' }, 'الكلمة كانت'), wordTiles(v.word, true), acceptedChips(v) || '', rankingList(v, true));
           return () => {};
         }, ctx);
         return;

@@ -315,6 +315,7 @@
         else if (m.t === 'join:pending') opts.onPending && opts.onPending(m);
         else if (m.t === 'join:rejected') opts.onRejected && opts.onRejected(m.msg);
         else if (m.t === 'error') opts.onError && opts.onError(m.msg);
+        else if (m.t === 'ended') { moved = true; opts.onEnded && opts.onEnded(); }
         else if (m.t === 'kicked') { opts.onKicked && opts.onKicked(); }
         else if (m.t === 'replaced') { moved = true; J.dialog({ title: 'انفتحت من مكان ثاني', text: 'نفس اللاعب شغال الحين في صفحة أو جهاز ثاني.', ok: 'كمل من هنا', cancel: 'خلاص' }).then((y) => y && location.reload()); }
       };

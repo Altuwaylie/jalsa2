@@ -118,6 +118,7 @@
       errorBox = h('div', { class: 'overlay overlay--full' }, h('div', { class: 'stack center', style: 'align-items:center' }, h('div', { class: 'ic-badge' }, J.icon('alert')), h('div', { class: 'tv-hero' }, msg), h('a', { class: 'btn btn--primary', href: '/tv' }, 'غير الرمز')));
       document.body.append(errorBox);
     },
+    onEnded: () => { location.href = '/tv'; },
     onState: (state) => paint(state),
   });
   function paint(state) {

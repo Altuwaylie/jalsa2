@@ -13,7 +13,7 @@
 
   /* كل قسم ينرسم من جديد فقط لما تتغير بياناته، فما تضيع ضغطة ولا يرمش شي */
   const slots = {};
-  const order = ['head', 'coach', 'requests', 'voice', 'gamePanel', 'main', 'live', 'guide', 'tour', 'result', 'mine', 'players', 'joinme', 'games', 'titles', 'room'];
+  const order = ['head', 'coach', 'requests', 'voice', 'automic', 'gamePanel', 'main', 'live', 'guide', 'tour', 'result', 'mine', 'players', 'joinme', 'games', 'titles', 'room'];
   const SIDE = ['mine', 'players', 'titles', 'room'], TOP = ['head', 'coach', 'requests'];
 
   /* ───────── نوع الجهاز: جوال (تبويبات وأزرار ثابتة تحت)، تابلت، كمبيوتر. الترتيب في globals.css حسب body[data-device] ───────── */
@@ -33,7 +33,12 @@
     if (build) { const el = build(); if (el) s.append(...[el].flat().filter(Boolean)); }
   }
 
-  const newRoom = async () => { if (await J.dialog({ title: 'تفتح جلسة جديدة؟', text: 'هذي الجلسة بتتقفل عندك.', ok: 'افتح جديدة', danger: true })) { localStorage.removeItem(KEY); location.href = '/host'; } };
+  let leaving = '';
+  const bye = (to) => { leaving = to; send({ t: 'h:end' }); setTimeout(() => gone(), 1500); };             // ننتظر الخادم يقفلها، عشان ما تبقى غرفة ديسكورد
+  const gone = () => { localStorage.removeItem(KEY); location.href = leaving || '/'; };
+  const EXTRA = () => (J.state.room.voice && J.state.room.voice.state === 'ready' ? ' وتنحذف غرفتها الصوتية من ديسكورد.' : '');
+  const newRoom = async () => { if (await J.dialog({ title: 'تفتح جلسة جديدة؟', text: 'هذي الجلسة بتخلص عند الكل.' + EXTRA(), ok: 'افتح جديدة', danger: true })) bye('/host'); };
+  const endRoom = async () => { if (await J.dialog({ title: 'تقفل الجلسة؟', text: 'بتخلص عند الكل وتروح النقاط.' + EXTRA(), ok: 'اقفلها', danger: true })) bye('/'); };
   const share = async (code) => { const url = J.joinUrl(code); if (navigator.share) { try { await navigator.share({ title: 'جلسة', text: 'ادخل معنا، رمز الجلسة ' + code, url }); return; } catch (e) { if (e.name === 'AbortError') return; } } J.copy(url); };
   function header(st) {
     const code = st.room.code;
@@ -44,13 +49,13 @@
       h('div', { class: 'row host-links' }, voiceIcon(st), voiceManage(st, 'btn--sm btn--ghost'),
         h('a', { class: 'btn btn--gold btn--sm', href: J.tvUrl(code), target: '_blank', rel: 'noopener' }, J.icon('tv'), 'شاشة التلفزيون'),
         btn('btn--sm', 'link', 'انسخ رابط الدخول', { onclick: () => J.copy(J.joinUrl(code)) }),
-        btn('btn--sm btn--ghost', 'plus', 'جلسة جديدة', { onclick: newRoom })));
+        btn('btn--sm btn--ghost', 'plus', 'جلسة جديدة', { onclick: newRoom }), btn('btn--sm btn--ghost', 'exit', 'اقفل الجلسة', { onclick: endRoom })));
   }
   /** تبويب «الجلسة» بالجوال: الباركود والروابط */
   function roomCard(st) {
     const code = st.room.code;
     return h('div', { class: 'card stack center host-room' }, h('div', { class: 'h2' }, 'خلهم يمسحون ويدخلون'), J.qr(J.qrUrl(code)), h('b', { class: 'room-code' }, code),
-      btn('btn--primary btn--block', 'send', 'أرسل رابط الدخول', { onclick: () => share(code) }), h('a', { class: 'btn btn--gold btn--block', href: J.tvUrl(code), target: '_blank', rel: 'noopener' }, J.icon('tv'), 'افتح شاشة التلفزيون'), voiceManage(st, 'btn--block'), btn('btn--block', 'plus', 'جلسة جديدة', { onclick: newRoom }));
+      btn('btn--primary btn--block', 'send', 'أرسل رابط الدخول', { onclick: () => share(code) }), h('a', { class: 'btn btn--gold btn--block', href: J.tvUrl(code), target: '_blank', rel: 'noopener' }, J.icon('tv'), 'افتح شاشة التلفزيون'), voiceManage(st, 'btn--block'), btn('btn--block', 'plus', 'جلسة جديدة', { onclick: newRoom }), btn('btn--block btn--ghost', 'exit', 'اقفل الجلسة', { onclick: endRoom }));
   }
 
   /* ───────── وش يصير الحين: نفس اللي على الشاشة الكبيرة، عشان الهوست يعرف الدور عند مين وكل شي بدون ما يلف راسه ───────── */
@@ -174,12 +179,15 @@
   /** غرفة ديسكورد الصوتية: نسأل الهوست أول ما يفتح الجلسة */
   function voiceCard(v, code) {
     const on = () => { J.sfx.play('tap'); send({ t: 'h:voice', on: true }); }, off = () => send({ t: 'h:voice', on: false });
-    if (v.state === 'wait') return h('div', { class: 'card join-me' }, J.icon('hourglass'), h('div', { class: 'grow' }, h('b', null, 'البوت يجهز غرفتكم الصوتية'), h('div', { class: 'muted' }, 'ثواني وتكون جاهزة')));
+    if (v.state === 'wait') return h('div', { class: 'card join-me' }, J.icon('hourglass'), h('b', { class: 'grow' }, 'ثواني وتكون غرفتكم جاهزة'));
     if (v.state === 'ready') return J.ui.voiceBar(v, J.state.seat, () => render(J.state));
     const bad = v.state === 'fail';
     return h('div', { class: 'card join-me' }, J.icon(bad ? 'alert' : 'mic'), h('div', { class: 'grow' }, h('b', null, bad ? 'ما قدرنا نفتح الغرفة الصوتية' : 'تبون غرفة صوتية خاصة في ديسكورد؟'), h('div', { class: 'muted' }, bad ? 'جرب مرة ثانية، أو كملوا بدونها' : 'للي يلعبون عن بعد. ما يدخلها إلا اللي معه رمز الجلسة')),
       h('div', { class: 'row-sm' }, btn('btn--primary btn--sm', bad ? 'refresh' : 'check', bad ? 'جرب' : 'إيه، افتحها', { onclick: on }), btn('btn--sm btn--ghost', null, 'لا', { onclick: off })));
   }
+  /** المايك التلقائي: خيار يطلع قبل اللعبة وأثناءها */
+  const autoCard = (a) => h('div', { class: 'card stack-sm' }, h('button', { type: 'button', class: 'switch' + (a.on ? ' on' : ''), role: 'switch', 'aria-checked': String(a.on), onclick: () => { J.sfx.play('tap'); send({ t: 'h:autoMic', on: !a.on }); } }, h('i'), h('span', null, h('b', null, 'مايك تلقائي'), h('div', { class: 'muted' }, a.text))),
+    a.on && a.missing.length ? h('div', { class: 'note note--warn' }, J.icon('alert'), h('span', null, 'ما دخلوا الصوت من زر «ادخل»، فما نقدر نكتمهم: ' + a.missing.join('، '))) : null);
   /* ضغطة الهوست في صفحته تفعل صوت لوحة اللعب بعد */
   document.addEventListener('pointerdown', () => { const f = J.$('.mine-frame'); try { if (f) f.contentWindow.Jalsa.sfx.unlock(); } catch (e) { /* لسه ما حملت */ } });
 
@@ -235,6 +243,7 @@
     put('mine', [mine && mine.token], mine ? () => h('iframe', { class: 'mine-frame', title: 'لوحة لعبك', allow: 'autoplay', src: `/play?r=${st.room.code}&t=${mine.token}` }) : null);
     put('joinme', [mine, st.room.players.length], !st.game && !st.room.pick ? () => joinCard(st) : null);
     put('voice', [st.room.voice, st.room.code], st.room.voice && !voiceMini(st.room.voice) && !st.game && !st.room.pick && !st.room.tour ? () => voiceCard(st.room.voice, st.room.code) : null);
+    put('automic', st.auto, st.auto ? () => autoCard(st.auto) : null);
     nav.children[2].lastChild.textContent = st.room.players.length || '';
     nav.children[1].lastChild.textContent = st.requests.length || '';
     const g = st.game, r = st.room;
@@ -267,6 +276,7 @@
       if (/السابقة/.test(msg)) { localStorage.removeItem(KEY); J.send({ t: 'host:create' }); }
       else J.toast(msg, 'warn');
     },
+    onEnded: () => gone(),
     onState: render,
   });
 })();

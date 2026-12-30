@@ -164,18 +164,18 @@
   /* زر المايك: مربوط = يكتم ويفك. مو مربوط، أو طلع من الغرفة = يفتح لوحة الدخول */
   ui.voiceButton = (seat, sheet, set) => {
     const on = seat && seat.linked && !seat.out, off = on && seat.mic !== 'open', busy = on && /ing$/.test(seat.mic), label = !on ? 'الغرفة الصوتية' : busy ? 'لحظة' : off ? 'افتح مايكك' : 'اكتم مايكك';
-    return h('button', { type: 'button', class: 'icon-btn voice-btn' + (busy ? ' busy' : off ? ' off' : ''), title: label, 'aria-label': label, disabled: !!busy, onclick: () => { J.sfx.play('tap'); if (on) set(seat.mic === 'muted'); else sheet(); } }, J.icon(off ? 'mic-off' : 'mic'));
+    return h('button', { type: 'button', class: 'icon-btn voice-btn' + (busy ? ' busy' : off ? ' off' : ''), title: label, 'aria-label': label, disabled: !!busy, onclick: () => { J.sfx.play('tap'); if (on) set(seat.mic === 'muted' || !!seat.hush); else sheet(); } }, J.icon(off ? 'mic-off' : 'mic'));
   };
   /** شريط ثابت فوق مع إطار أحمر حول الشاشة، يبقى ظاهر وهو ينزل ويلعب */
   ui.micStrip = (set) => {
     const el = h('div', { class: 'mic-strip hidden', role: 'status', 'aria-live': 'polite' }), frame = h('div', { class: 'mic-frame hidden' }); let last = '';
     document.body.append(frame);
     el.sync = (seat) => {
-      const m = seat && seat.linked ? seat.mic : 'open'; if (m === last) return; last = m;
+      const m = seat && seat.linked ? seat.mic : 'open', a = !!(seat && seat.hush), key = m + a; if (key === last) return; last = key;
       el.className = 'mic-strip ' + (m === 'open' ? 'hidden' : m); frame.className = 'mic-frame' + (m === 'muted' ? '' : ' hidden'); el.textContent = '';
       if (m === 'muting') el.append(J.icon('hourglass'), h('b', { class: 'grow' }, 'جاري الكتم، للحين يسمعونك'));
       if (m === 'opening') el.append(J.icon('hourglass'), h('b', { class: 'grow' }, 'جاري فتح مايكك، للحين ما يسمعونك'));
-      if (m === 'muted') el.append(J.icon('mic-off'), h('b', { class: 'grow' }, 'مايكك مقفول، محد يسمعك'), h('button', { type: 'button', class: 'btn btn--sm', onclick: () => set(true) }, 'افتحه'));
+      if (m === 'muted') el.append(J.icon('mic-off'), h('b', { class: 'grow' }, a ? 'المايك مقفول تلقائي، محد يسمعك' : 'مايكك مقفول، محد يسمعك'), a ? '' : h('button', { type: 'button', class: 'btn btn--sm', onclick: () => set(true) }, 'افتحه'));
     };
     return el;
   };
@@ -183,7 +183,7 @@
     const out = () => { box.remove(); document.removeEventListener('keydown', key); }, key = (e) => { if (e.key === 'Escape') out(); };
     const box = h('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'الغرفة الصوتية', onclick: (e) => e.target === box && out() },
       h('div', { class: 'card stack dialog voice' }, h('div', { class: 'h2' }, 'غرفتكم الصوتية في ديسكورد'), vGo(v, seat, 'btn--block', 'ادخل الغرفة الصوتية', out),
-        seat && seat.linked && !/ing$/.test(seat.mic) ? h('button', { type: 'button', class: 'btn btn--block', onclick: () => { out(); set(seat.mic === 'muted'); } }, J.icon(seat.mic === 'muted' ? 'mic' : 'mic-off'), seat.mic === 'muted' ? 'افتح مايكي' : 'اكتم مايكي') : null,
+        seat && seat.linked && !seat.hush && !/ing$/.test(seat.mic) ? h('button', { type: 'button', class: 'btn btn--block', onclick: () => { out(); set(seat.mic === 'muted'); } }, J.icon(seat.mic === 'muted' ? 'mic' : 'mic-off'), seat.mic === 'muted' ? 'افتح مايكي' : 'اكتم مايكي') : null,
         v.help ? h('p', null, 'ما ظهرت لك؟ ', h('a', { href: v.help, target: '_blank', rel: 'noopener' }, 'افتح روم «صوت-جلستك»'), ' واضغط الزر الأخضر واكتب الرمز ', h('b', null, code)) : null,
         h('div', { class: 'row' }, onClose ? h('button', { type: 'button', class: 'btn btn--danger grow', onclick: () => { out(); onClose(); } }, 'اقفل الغرفة') : null, h('button', { type: 'button', class: 'btn grow', onclick: out }, 'رجوع'))));
     document.body.append(box); document.addEventListener('keydown', key); box.querySelector('a').focus();

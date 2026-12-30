@@ -181,6 +181,7 @@ function route(conn, msg) {
     const room = rooms.get(meta.room);
     if (!room) { fail(conn, 'الجلسة خلصت'); conn.close(1000); return; }
     room.lastActive = Date.now();
+    if (meta.role === 'host' && msg.t === 'h:end') { rooms.delete(room.code); room.end(); return; }
     if (meta.role === 'host' && msg.t.startsWith('h:')) {
       try { room.handleHost(msg); } catch (e) { fail(conn, e.message); }
     } else if (meta.role === 'player' && msg.t.startsWith('p:')) {
@@ -254,7 +255,10 @@ attach(server, (conn) => {
 });
 
 /* تنظيف الغرف الخاملة */
+let minute = 0;
 setInterval(() => {
+  minute += 1;
+  if (minute % 5 === 0 && [...rooms.values()].some((r) => r.voice && r.voice.id)) voice.tell();      // غرف قديمة باقية، أو كتم ما انفك عن أحد
   const limit = platform.server.roomIdleMinutes * 60000;
   for (const [code, room] of rooms) {
     voice.idle(room); voice.check(room);

@@ -33,6 +33,7 @@ class Room {
     this.teamCount = 2;
     this.teams = [];
     this._buildTeams();
+    this.autoMic = {};              // gameId → false لو الهوست طفى المايك التلقائي لها
     this.seats = new Map();         // مايكات اللاعبين المربوطة بديسكورد
     this.voice = voice.first();     // غرفة ديسكورد الصوتية: ask | no | wait | ready | fail
     this.lastActive = Date.now();
@@ -366,13 +367,14 @@ class Room {
     setImmediate(() => { this._pending = false; this._flush(); });
   }
   _flush() {
+    voice.sync(this);
     const pub = this.publicState();
     const now = Date.now();
     const send = (c, extra) => c.send(JSON.stringify({ t: 'state', now, room: pub, ...extra }));
     const requests = [...this.requests.values()].map((r) => ({ id: r.id, name: r.name, teamId: r.teamId }));
     const joinTeams = requests.length ? this.joinableTeams().map((t) => t.id) : [];
     const hp = this.hostPid && this.players.get(this.hostPid), mine = hp ? { id: hp.id, name: hp.name, token: hp.token } : null;
-    for (const c of this.hosts) send(c, { mine, seat: voice.seat(this, 'host'), requests, joinTeams, game: this.session ? this.session.envelope('host') : null });
+    for (const c of this.hosts) send(c, { mine, seat: voice.seat(this, 'host'), auto: voice.auto(this), requests, joinTeams, game: this.session ? this.session.envelope('host') : null });
     for (const c of this.tvs) send(c, { game: this.session ? this.session.envelope('tv') : null });
     for (const p of this.players.values()) {
       if (!p.conn) continue;
@@ -433,6 +435,14 @@ class Room {
   }
   hasConnections() { return this.hosts.size > 0 || this.tvs.size > 0 || [...this.players.values()].some((p) => p.conn); }
 
+  /** الهوست قفل الجلسة: نحذف غرفة ديسكورد ونفتح مايكات الكل، ونبلغ اللاعبين */
+  end() {
+    voice.close(this);
+    if (this.session) this.session.dispose();
+    const m = JSON.stringify({ t: 'ended' });
+    for (const c of this._allConns()) { try { c.send(m); c.close(1000); } catch (e) { /* مقفول */ } }
+  }
+
   /* ───────── رسائل الهوست ───────── */
   handleHost(msg) {
     switch (msg.t) {
@@ -460,6 +470,7 @@ class Room {
       }
       case 'h:play': if (msg.on) this.hostJoin(msg.name); else if (this.hostPid) this.removePlayer(this.hostPid); break;
       case 'h:voice': if (msg.on) voice.open(this); else voice.close(this); break;
+      case 'h:autoMic': { const a = voice.auto(this); if (a) this.autoMic[a.id] = !!msg.on; break; }
       case 'h:mic': voice.mic(this, 'host', !!msg.on); return;
       case 'h:kick': this.removePlayer(msg.playerId); break;
       case 'h:startGame': if (this.phase === 'lobby') this.startGame(String(msg.gameId)); else throw new Error('فيه لعبة شغالة الحين'); return;
@@ -501,7 +512,7 @@ class Room {
         break;
       case 'p:team': this.joinTeam(p, String(msg.teamId)); break;
       case 'p:boast':                                                    // وافق ننشر لقبه في ديسكورد
-        try { boast(p, String(msg.id)); this.toast(p.id, 'انرسل! بينشره البوت في ديسكورد جلسة'); } catch (e) { this.toast(p.id, e.message, 'warn'); }
+        try { boast(p, String(msg.id)); this.toast(p.id, 'انرسل! ثواني وينزل في ديسكورد جلسة'); } catch (e) { this.toast(p.id, e.message, 'warn'); }
         return;
       case 'p:mic': voice.mic(this, voice.ownerOf(this, p), !!msg.on); return;
       case 'p:ready': if (this.session) this.session.markReady(p.id); break;

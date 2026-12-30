@@ -68,6 +68,7 @@ module.exports = {
   clientScript: 'ilqatha.client.js',
   rules,
   needsTeams: true,
+  autoMic: 'اللي يلمح ينكتم لين تنكشف الكلمة، عشان ما تطلع منه بالغلط',
   helpers: { parseOneWord, parseGuess, isCorrect },
 
   /** شرط بدء اللعبة: فريقان على الأقل ولا فريق أقل من لاعبين */
@@ -114,6 +115,7 @@ module.exports = {
             clueRemainingMs: TR.cluePhase.timeLimit * 1000, clueEndsAt: null, guessEndsAt: null,
             pending: null, rejects: 0, guesses: new Map(), guessLockedBy: null, handle: null,
           };
+          S.knows.add(giver);
           if (!S.starterId) ctx.memory.lastStarter = S.starterId = t.id;   // اللي بدا فعلا (مو المجدول لو انقطع)
           armClue(C.clueRemainingMs);
           ctx.cue('start', { to: 'all' });
@@ -211,7 +213,7 @@ module.exports = {
           item, stage: 'play', teams, order: order.length ? order : teams, startIdx,
           turnNo: 0, idle: 0,                       // idle: كم دور ورا بعض مر بدون ولا تلميح
           wrong: [], appeal: null,                  // wrong: كل التخمينات الغلط في الجولة، appeal: آخر تخمين غلط يقدر الهوست يحسبه صح
-          clues: [], log: [], result: null, came: new Set(), starterId: null,
+          clues: [], log: [], result: null, came: new Set(), knows: new Set(), starterId: null,
         };
         // أول جولة يبدا فريق عشوائي، وبعدها كل جولة يبدا الفريق اللي بعد آخر فريق بدا (ويكمل حتى لو بدت لعبة جديدة في نفس الغرفة)
         const last = S.order.findIndex((t) => t.id === ctx.memory.lastStarter);
@@ -297,6 +299,9 @@ module.exports = {
         S.log.push({ id: C ? C.giverId : null, ok: null, text: 'الهوست أنهى الجولة', reason: 'ما فيه نقاط هالجولة' });
         endRound('forced');
       },
+
+      /** المايك التلقائي: كل من لمح في هذي الجولة يعرف الكلمة، فيبقى مكتوم لين تنكشف */
+      hush(pid) { return !!S && S.stage === 'play' && S.knows.has(pid); },
 
       view(role, pid) {
         if (!S) return null;

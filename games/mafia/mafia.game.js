@@ -15,6 +15,7 @@ module.exports = {
   clientScript: 'mafia.client.js',
   rules,
   lateJoin: false,
+  autoMic: 'المايك ينفتح وقت النقاش والتصويت بس، واللي طلع يبقى مكتوم لين تخلص اللعبة',
   hostSafe: true,                  // لوحة الهوست تشتغل حتى لو هو يلعب، بس بدون أسرار (ctx.hostPlays)
   sideWinners: ({ pids, stat }) => pids.filter((id) => ['wonTown', 'wonMafia', 'wonSolo', 'fool'].some((k) => stat(id, k) > 0)),
 
@@ -279,6 +280,9 @@ module.exports = {
         else if (S.stage === 'vote' && voters().some(online) && voters().filter(online).every((id) => S.votes.has(id))) verdict();
       },
       forceEnd() { if (!S) return; if (S.stage === 'setup') deal(); else if (S.stage !== 'reveal' && S.next) S.next(); },
+
+      /** المايك التلقائي: مفتوح للأحياء وقت النقاش والتصويت بس */
+      hush(pid) { return !!G && !!S && !G.over && !(['day', 'vote'].includes(S.stage) && G.alive.has(pid) && pid !== G.muted); },
 
       view(role, pid) {
         if (!S) return null;

@@ -1,6 +1,6 @@
 {
   "name": "jalsa",
-  "version": "2.16.0",
+  "version": "2.17.0",
   "private": true,
   "description": "جلسة — منصة ألعاب جماعية للجلسات (بدون اعتماديات خارجية)",
   "main": "server/index.js",

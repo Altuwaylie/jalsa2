@@ -204,6 +204,10 @@
       if (!joined) { store.clear(); joinMsg = null; showJoin(msg); }
       else J.toast(msg, 'warn');
     },
+    onEnded: () => {
+      store.clear(); joined = false; joinMsg = null; strip.sync(null); root.textContent = '';
+      root.append(h('div', { class: 'card wait-card' }, h('div', { class: 'ic-badge' }, J.icon('check-circle')), h('div', { class: 'h2' }, 'الهوست قفل الجلسة'), h('div', { class: 'muted' }, 'مشكورين على اللعب!'), h('a', { class: 'btn btn--primary', href: '/play' }, 'ادخل جلسة ثانية')));
+    },
     onKicked: () => {
       store.clear(); joined = false; joinMsg = null; myId = null;
       root.textContent = '';

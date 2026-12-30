@@ -1222,6 +1222,119 @@ module.exports = {
         },
       ],
     },
+
+    /* ──────────────── تذكرها ──────────────── */
+    tadhkar: {
+      /* الأرقام اللي تحسبها اللعبة، تستخدمها في stat لو بتضيف لقب:
+       *   right        بطاقات بمكانها الصح
+       *   wrong        بطاقات بمكان غلط أو فاضية (إذا لعب الجولة)
+       *   answers      كل الخانات اللي لعبها
+       *   blank        خانات تركها فاضية
+       *   time         كم ثانية أخذ لين ضغط «خلصت»
+       *   head         كم بطاقة صح ورا بعض من البداية
+       *   tail         كم بطاقة صح ورا بعض من النهاية
+       *   near         بطاقات حطها جنب مكانها الصح بخانة وحدة
+       *   few          جولات جاب فيها بطاقتين أو أقل
+       *   firstMiss    جولات غلط فيها في أول بطاقة
+       *   points       نقاطه */
+      // الألقاب العامة في تذكرها (id من القسم 1)
+      general: {
+        round: [   // بعد كل جولة
+          { id: 'theeb', criterion: { stat: 'points', mode: 'max', excludeZero: true } },   // أكثر واحد نقاط بفريقه
+          { id: 'daya3', criterion: { stat: 'points', mode: 'min' } },   // أقل واحد نقاط بفريقه
+        ],
+        game: [   // آخر اللعبة
+          { id: 'theeb', criterion: { stat: 'points', mode: 'max', excludeZero: true } },   // أكثر واحد نقاط بفريقه
+          { id: 'fashqa', criterion: { stat: 'time', mode: 'minAvg', minCount: 3 } },   // أسرع واحد يرتب، وخلص 3 جولات أو أكثر
+          { id: 'mhazzim', criterion: { stat: 'wrong', mode: 'zero', requires: { stat: 'answers', minSum: 24 } } },   // ما غلط ولا بطاقة
+        ],
+      },
+      // الألقاب الخاصة بـ تذكرها
+      special: [
+        // في أي جولة: بطاقات صح 12
+        {
+          id: 'steel',
+          label: 'ذاكرته فولاذ',
+          desc: 'رتب الـ 12 بطاقة كلها صح في جولة وحدة',
+          icon: 'crown', tone: 'pro', when: 'round',
+          need: [{ stat: 'right', gte: 12 }],
+        },
+        // آخر اللعبة: مجموع البطاقات الصح 42 أو أكثر
+        {
+          id: 'album',
+          label: 'ألبوم متحرك',
+          desc: 'جاب 42 بطاقة صح أو أكثر من 60',
+          icon: 'book', tone: 'pro', when: 'game',
+          need: [{ stat: 'right', gte: 42 }],
+        },
+        // في أي جولة: خلص في 13 ثانية أو أقل، ومعه 9 صح أو أكثر
+        {
+          id: 'shutter',
+          label: 'كاميرا بشرية',
+          desc: 'رتبها في 13 ثانية أو أقل وجاب 9 صح أو أكثر',
+          icon: 'bolt', tone: 'pro', when: 'round',
+          need: [{ stat: 'time', agg: 'min', lte: 13 }, { stat: 'right', gte: 9 }],
+        },
+        // في أي جولة: صح متتالي من أول بطاقة 8 أو أكثر
+        {
+          id: 'chain',
+          label: 'ماسك السلسلة',
+          desc: 'أول 8 بطاقات صح ورا بعض',
+          icon: 'key', tone: 'pro', when: 'round',
+          need: [{ stat: 'head', gte: 8 }],
+        },
+        // في أي جولة: آخر 4 بطاقات صح، والأولى غلط
+        {
+          id: 'tailer',
+          label: 'يحفظ من الذيل',
+          desc: 'آخر 4 بطاقات صح وأول وحدة غلط',
+          icon: 'refresh', tone: 'pro', when: 'round',
+          need: [{ stat: 'tail', gte: 4 }, { stat: 'firstMiss', gte: 1 }],
+        },
+        // آخر اللعبة: جولات جاب فيها بطاقتين أو أقل: 3 أو أكثر
+        {
+          id: 'goldfish',
+          label: 'ذاكرة سمكة',
+          desc: 'جاب بطاقتين أو أقل في 3 جولات أو أكثر',
+          icon: 'wave', tone: 'oops', when: 'game',
+          need: [{ stat: 'few', gte: 3 }],
+        },
+        // في أي جولة: بطاقات بعيدة عن مكانها خانة وحدة: 6 أو أكثر
+        {
+          id: 'neighbor',
+          label: 'دق باب الجيران',
+          desc: '6 بطاقات أو أكثر حطها جنب مكانها بالضبط',
+          icon: 'door', tone: 'oops', when: 'round',
+          need: [{ stat: 'near', gte: 6 }],
+        },
+        // آخر اللعبة: جولات غلط فيها في أول بطاقة: 3 أو أكثر
+        {
+          id: 'lostfirst',
+          label: 'ضيع أول الخيط',
+          desc: 'نسي البطاقة الأولى في 3 جولات أو أكثر',
+          icon: 'feather', tone: 'oops', when: 'game',
+          need: [{ stat: 'firstMiss', gte: 3 }],
+        },
+        // في أي جولة: خانات ما عباها في جولة: 6 أو أكثر
+        {
+          id: 'frozen',
+          label: 'خاناته فاضية',
+          desc: 'خلص الوقت وباقي له 6 خانات فاضية أو أكثر',
+          icon: 'hourglass', tone: 'oops', when: 'round',
+          need: [{ stat: 'blank', gte: 6 }],
+        },
+      ],
+      // اللقب الثابت (يتجمع من كل الجلسات)
+      career: [
+        {
+          id: 'elephant',
+          label: 'ذاكرة فيل',
+          desc: 'رتب 800 بطاقة بمكانها الصح في تذكرها',
+          icon: 'eye', tier: 'gold',
+          need: [{ stat: 'right', gte: 800 }],
+        },
+      ],
+    },
   },
 
   /* ════════════ القسم 4: ألقاب جولة الألعاب ════════════

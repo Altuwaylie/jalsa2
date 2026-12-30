@@ -563,6 +563,10 @@ body.tv .show-label{font-size:clamp(48px,6.4vw,120px);line-height:1.2}
 /* ───── جولة الألعاب ───── */
 .tour-tile{position:relative;box-shadow:0 5px 0 var(--c-edge);opacity:.72}
 .tour-tile.on{opacity:1;border:2px solid var(--c-primary);background:color-mix(in srgb,var(--c-gold) 20%,var(--c-surface-raised));box-shadow:0 5px 0 var(--c-primary-edge)}
+.game-time{display:inline-flex!important;align-items:center;gap:.35em;margin-top:4px;color:var(--c-primary);font-weight:700;font-size:15px}
+.game-time .ic{width:1.15em;height:1.15em;flex:none}
+.tour-time{position:sticky;top:8px;z-index:5;box-shadow:0 4px 0 var(--c-gold-edge);display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:var(--r-lg);background:var(--c-gold);color:var(--c-text);line-height:1.4}
+.tour-time b{display:block;font-size:1.25em}.tour-time .ic{width:32px;height:32px;flex:none}
 .tour-no{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;border:2px dashed var(--c-edge);font-weight:700;font-size:20px}
 .tour-tile.on .tour-no{border:0;background:var(--c-primary);color:var(--c-text-inverse)}
 .tour-strip{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
@@ -758,6 +762,8 @@ body[data-device=phone] .game-tile .muted{display:none!important}
 body[data-device=phone] .game-tile b{font-size:19px}
 body[data-device=phone] .game-tile .ic-badge{--icon-xl:44px}
 body[data-device=phone] .game-tile .game-meta{margin:0;font-size:13px}
+body[data-device=phone] .tour-time{padding:8px 12px;gap:10px}body[data-device=phone] .tour-time b{font-size:18px}body[data-device=phone] .tour-time small{font-size:14px;display:block;line-height:1.35}
+body[data-device=phone] .game-time{font-size:13px;margin:0;justify-content:center}
 body[data-device=phone] .tour-no{position:absolute;top:6px;inset-inline-end:6px;width:30px;height:30px;font-size:15px}
 body[data-device=phone] .host-slot--main .statuses{gap:8px}
 body[data-device=phone] .host-slot--main .status{font-size:12px;max-width:64px}

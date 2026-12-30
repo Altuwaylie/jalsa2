@@ -15,6 +15,7 @@ const { attach } = require('./ws-lite');
 const { Room } = require('./room');
 const career = require('./career');
 const { recent } = require('./boast');
+const estimate = require('./estimate');
 const tour = require('./tour');
 const voice = require('./voice');
 const { uid } = require('./util');
@@ -171,8 +172,8 @@ function publicCfg() {
   const titles = {};
   for (const [id, t] of Object.entries(platform.titles.dictionary)) titles[id] = { label: t.label, icon: t.icon, color: t.color, desc: t.desc };
   return {
-    brand: theme.brand, titles, achievements: { ...registry.achievements(), ...tour.publicTitles() }, career: career.publicDefs(), careerMin: career.minPlayers(), boast: !!(platform.discord && platform.discord.announceUrl), display: platform.display,
-    games: registry.list().map((g) => ({ ...g, client: versioned(g.client, path.join(ROOT, g.client)) })),
+    brand: theme.brand, titles, achievements: { ...registry.achievements(), ...tour.publicTitles() }, career: career.publicDefs(), careerMin: career.minPlayers(), tourSecs: estimate.tour(), boast: !!(platform.discord && platform.discord.announceUrl), display: platform.display,
+    games: registry.list().map((g) => ({ ...g, secs: estimate.table(g.id), talk: estimate.talky(g.id), client: versioned(g.client, path.join(ROOT, g.client)) })),
     limits: { name: [platform.players.minNameLength, platform.players.maxNameLength], teams: [platform.teams.min, platform.teams.max], teamName: platform.teams.maxNameLength },
   };
 }

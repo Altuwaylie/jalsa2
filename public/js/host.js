@@ -130,6 +130,23 @@
   }
 
   /* جولة ألعاب: كل الألعاب المناسبة للعدد تتحدد لحالها، والهوست يشيل ويرتب. null = مو في وضع الجولة */
+  /* الوقت التقديري: بالدقايق، والطويل نقربه لأقرب 5 */
+  const mins = (s) => { const m = Math.max(1, Math.round(s / 60)); return m > 20 ? Math.round(m / 5) * 5 : m; };
+  const minText = (m) => (m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتين' : m <= 10 ? `${m} دقايق` : `${m} دقيقة`);
+  const span = (s) => { const m = mins(s), hr = Math.floor(m / 60), r = m % 60; return !hr ? minText(m) : (hr === 1 ? 'ساعة' : hr === 2 ? 'ساعتين' : `${hr} ساعات`) + (r ? ` و${minText(r)}` : ''); };
+  const secsOf = (g, n) => (g.secs || [])[Math.min(n, (g.secs || []).length - 1)] || 0;
+  const timeTag = (g, n) => (g.talk ? h('span', { class: 'game-time' }, J.icon('clock'), 'وقتها حسب نقاشكم') : secsOf(g, n) ? h('span', { class: 'game-time' }, J.icon('clock'), `تقريبا ${span(secsOf(g, n))}`) : null);
+  /** الجولة كاملة: الألعاب المختارة + العروض بينها والتتويج */
+  function tourTime(ids, online) {
+    const T = J.cfg.tourSecs, list = J.cfg.games.filter((g) => ids.includes(g.id));
+    if (!T || !list.length) return null;
+    const free = list.filter((g) => g.talk), names = free.map((g) => g.name), timed = list.filter((g) => !g.talk);
+    const but = free.length ? `بدون حساب وقت ${names.join(' و')}، لأن فيها نقاش` : '';
+    if (!timed.length) return h('div', { class: 'tour-time', role: 'status' }, J.icon('hourglass'), h('div', { class: 'grow' }, h('b', null, 'الوقت على حسب نقاشكم'), h('small', null, but)));
+    const s = T.once + timed.reduce((a, g) => a + secsOf(g, online) + T.each + (g.needsTeams ? T.teams : 0), 0);
+    const end = new Date(Math.round((Date.now() + s * 1000) / 300000) * 300000), hh = end.getHours();
+    return h('div', { class: 'tour-time', role: 'status' }, J.icon('hourglass'), h('div', { class: 'grow' }, h('b', null, `الوقت المتوقع: ${span(s)}`), h('small', null, but || `لو بديتوا الحين تخلصون حوالي ${hh % 12 || 12}:${String(end.getMinutes()).padStart(2, '0')} ${hh < 12 ? 'ص' : 'م'}`)));
+  }
   let tourSel = null, tourMix = true;               // tourMix: الترتيب مفاجأة حتى للهوست
   const setTour = (v) => { tourSel = v; J.sfx.play('tap'); render(J.state); };
   function tourPicker(online) {
@@ -138,11 +155,12 @@
     const n = tourSel.length;
     return h('div', { class: 'card stack' }, h('h3', null, J.icon('trophy'), 'جولة ألعاب'),
       h('div', { class: 'muted' }, `حددنا لك كل الألعاب اللي تناسب ${online} لاعبين. اضغط على اللعبة عشان تشيلها أو ترجعها، ${tourMix ? 'الترتيب مفاجأة للكل' : 'والرقم هو ترتيبها'}. الفايز في كل لعبة ياخذ نفس النقاط، والنتيجة لكل شخص لحاله.`),
+      tourTime(tourSel, online),
       h('div', { class: 'games-grid' }, J.cfg.games.map((g) => {
         const few = !can.includes(g), at = tourSel.indexOf(g.id);
         return h('button', { class: 'game-tile tour-tile' + (at >= 0 ? ' on' : ''), disabled: few, 'aria-pressed': String(at >= 0), onclick: () => setTour(at >= 0 ? tourSel.filter((x) => x !== g.id) : [...tourSel, g.id]) },
           h('span', { class: 'ic-badge' }, J.icon(g.icon)),
-          h('span', { class: 'grow' }, h('b', null, g.name), h('span', { class: 'game-meta' }, few ? `تحتاج ${g.minPlayers} لاعبين على الأقل` : g.needsTeams ? 'فرق: كل واحد يختار فريقه قبلها' : 'كل واحد لحاله')),
+          h('span', { class: 'grow' }, h('b', null, g.name), h('span', { class: 'game-meta' }, few ? `تحتاج ${g.minPlayers} لاعبين على الأقل` : g.needsTeams ? 'فرق: كل واحد يختار فريقه قبلها' : 'كل واحد لحاله'), few ? null : timeTag(g, online)),
           h('span', { class: 'tour-no' }, at < 0 ? '' : tourMix ? J.icon('check') : at + 1));
       })),
       h('div', { class: 'row act-bar' },
@@ -202,7 +220,7 @@
         return h('button', { class: 'game-tile', disabled: few, onclick: () => { J.sfx.play('tap'); send({ t: g.needsTeams ? 'h:pickTeams' : 'h:startGame', gameId: g.id }); } },
           h('span', { class: 'ic-badge' }, J.icon(g.icon)),
           h('span', { class: 'grow' }, h('b', null, g.name), h('span', { class: 'muted' }, g.tagline),
-            h('span', { class: 'game-meta' }, few ? `تحتاج ${g.minPlayers} لاعبين على الأقل` : `${g.rounds} جولات${g.needsTeams ? '، فرق' : ''}`)));
+            h('span', { class: 'game-meta' }, few ? `تحتاج ${g.minPlayers} لاعبين على الأقل` : `${g.rounds} جولات${g.needsTeams ? '، فرق' : ''}`), few ? null : timeTag(g, online)));
       })));
   }
 

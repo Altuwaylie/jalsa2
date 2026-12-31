@@ -9,6 +9,7 @@
 const { Ledger, computeTitles } = require('./ledger');
 const { evaluate } = require('./achievements');
 const career = require('./career');
+const seen = require('./seen');
 const { earn } = require('./boast');
 const { shuffle, plain } = require('./util');
 
@@ -121,9 +122,15 @@ class GameSession {
     const used = this.room.usedFor(this.mod.id);
     let pool = list.filter((x) => !used.has(keyFn(x)));
     if (pool.length < n) { used.clear(); pool = [...list]; }
-    const out = shuffle(pool).slice(0, n);
+    const out = seen.choose(pool, n, keyFn, this.mod.id, [...this.room.players.values()].filter((p) => p.online));
     out.forEach((x) => used.add(keyFn(x)));
+    this.shown = [...(this.shown || []), ...out.map((x) => seen.print(keyFn(x)))];
     return out;
+  }
+  /** بعد الكشف: كل جهاز يحفظ بصمة اللي مر عليه، عشان ما يتكرر في جلسة ثانية */
+  _keepSeen() {
+    const list = this.shown || []; this.shown = [];
+    if (list.length) for (const p of this.room.players.values()) if (p.online) { seen.add(p, this.mod.id, list); if (p.conn) p.conn.send(JSON.stringify({ t: 'seen', g: this.mod.id, h: list.join('') })); }
   }
 
   /* ───────── دورة الجولات ───────── */
@@ -228,6 +235,7 @@ class GameSession {
     for (const pid of this.participants) deltas[pid] = this.roundLedger.points(pid);
     this.roundResult = { round: this.round, deltas, titles: computeTitles(this._defs('round'), teams, this.roundLedger), achievements: this._achieve('round', this.roundLedger) };
     this.room.cue('reveal', { to: 'all' });
+    this._keepSeen();
     if (this.platform.flow.autoAdvanceReveal) this._autoNext(this._revealSeconds());
     this.room.broadcast();
   }
@@ -398,6 +406,7 @@ class GameSession {
   }
 
   dispose() {
+    if (!this.disposed) this._keepSeen();
     this.disposed = true;
     this._clearTimers();
     clearTimeout(this.autoTimer);

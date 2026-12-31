@@ -27,17 +27,17 @@ T('الدور بترتيب الحجز، وما يجاوب إلا اللي وصل
 });
 T('خلص وقته: يروح الدور للي بعده، والأول من أول محاولة ياخذ الكاملة', () => {
   const h = mk(); h.book('a'); h.fire('last'); h.fire('last'); assert.strictEqual(h.st.stats.a.timeout.sum, 1); assert.strictEqual(h.v().dead.length, 0); h.fire('last'); assert.strictEqual(h.v().turn, null); assert.ok(h.v().waitAt);
-  h.book('c'); assert.strictEqual(h.v().turn.pid, 'c', 'محد قبله فيبدا دوره على طول'); h.ans('c', false); h.ans('c', true); assert.strictEqual(h.st.awards.c, -40, 'محاولة وحدة بس');
-  const g = mk(); g.fire('last'); g.book('a'); g.ans('a', true); assert.strictEqual(g.st.awards.a, 100); assert.ok(!g.st.stats.a.blind);
+  h.book('c'); assert.strictEqual(h.v().turn.pid, 'c', 'محد قبله فيبدا دوره على طول'); h.ans('c', false); h.ans('c', true); assert.strictEqual(h.st.awards.c, -1, 'محاولة وحدة بس');
+  const g = mk(); g.fire('last'); g.book('a'); g.ans('a', true); assert.strictEqual(g.st.awards.a, 3); assert.ok(!g.st.stats.a.blind);
 });
 T('ينتهي السؤال: كلهم غلطوا، أو محد حجز، أو ما بقى إلا جواب واحد', () => {
   const h = mk(['a', 'b']); h.book('a'); h.book('b'); h.fire('last'); h.ans('a', false); h.fire('last'); h.ans('b', false); h.fire('last'); assert.strictEqual(h.v().stage, 'reveal'); assert.strictEqual(h.v().winner, null);
   const g = mk(); g.fire('last'); g.fire('last'); assert.strictEqual(g.v().stage, 'reveal');
   const k = mk(['a', 'b', 'c', 'd', 'e']); ['a', 'b', 'c', 'd', 'e'].forEach(k.book); k.fire('last'); for (const p of ['a', 'b', 'c', 'd']) { k.ans(p, false); k.fire('last'); } assert.strictEqual(k.v().stage, 'reveal', 'الخامس ما ياخذها بالمجان'); assert.strictEqual(k.st.awards.e, undefined);
 });
-T('الخصم: كامل للي حجز قبل السؤال، والنص للي بعده، وضياع الوقت مثل الغلط', () => {
-  const h = mk(['a', 'b', 'c', 'd']); h.book('a'); h.fire('last'); h.book('b'); h.book('c'); h.book('d'); h.ans('a', false); assert.strictEqual(h.st.awards.a, -100); assert.strictEqual(h.v().last.lost, 100); assert.strictEqual(h.v('a').me.lost, 100); h.fire('last');
-  h.ans('b', false); assert.strictEqual(h.st.awards.b, -40); h.fire('last'); h.fire('last'); assert.strictEqual(h.st.awards.c, -30, 'خلص وقته'); h.fire('last'); h.ans('d', true); assert.strictEqual(h.st.awards.d, 40); assert.strictEqual(h.st.stats.a.lost.sum, 100);
+T('الخصم: نقطتين للي حجز قبل السؤال، ونقطة للي بعده، وضياع الوقت مثل الغلط', () => {
+  const h = mk(['a', 'b', 'c', 'd']); h.book('a'); h.fire('last'); h.book('b'); h.book('c'); h.book('d'); h.ans('a', false); assert.strictEqual(h.st.awards.a, -2); assert.strictEqual(h.v().last.lost, 2); assert.strictEqual(h.v('a').me.lost, 2); h.fire('last');
+  h.ans('b', false); assert.strictEqual(h.st.awards.b, -1); h.fire('last'); h.fire('last'); assert.strictEqual(h.st.awards.c, -1, 'خلص وقته'); h.fire('last'); h.ans('d', true); assert.strictEqual(h.st.awards.d, 1); assert.strictEqual(h.st.stats.a.lost.sum, 2);
   const g = mk(); g.book('a'); g.book('b'); g.fire('last'); g.ans('a', true); assert.strictEqual(g.st.awards.b, undefined, 'ما وصله الدور ما يخسر');
 });
 T('المنقطع يتخطاه الدور', () => { const h = mk(); h.book('a'); h.book('b'); h.st.online.delete('a'); h.fire('last'); assert.strictEqual(h.v().turn.pid, 'b'); });

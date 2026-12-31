@@ -1,6 +1,11 @@
 /* core.js — مكتبة العميل المشتركة: اتصال WebSocket، مؤثرات صوتية/بصرية، أدوات DOM */
 (function () {
   const J = (window.Jalsa = { games: {}, state: null, cfg: null, offset: 0, role: null });
+  /* بصمات الأسئلة اللي مرت على هذا الجهاز، عشان ما تتكرر في الجلسات الجاية (server/seen.js) */
+  J.seen = {
+    all() { try { const o = JSON.parse(localStorage.getItem('jalsa.seen') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } },
+    add(g, h) { try { const o = J.seen.all(), n = String(h).match(/.{3}/g) || [], old = (String(o[g] || '').match(/.{3}/g) || []).filter((x) => !n.includes(x)); o[g] = [...old, ...n].slice(-1200).join(''); localStorage.setItem('jalsa.seen', JSON.stringify(o)); } catch (e) { /* عادي */ } },
+  };
 
   /* ───────── DOM ───────── */
   function h(tag, props, ...kids) {
@@ -310,6 +315,7 @@
           if (m.name === 'fanfare') J.fx.confetti(180, 1);
           opts.onCue && opts.onCue(m.name);
         } else if (m.t === 'career') J.career && J.career.save(m.c);
+        else if (m.t === 'seen') J.seen.add(m.g, m.h);
         else if (m.t === 'toast') J.toast(m.msg, m.kind);
         else if (m.t === 'alert') J.alert(m.msg, m.kind);
         else if (m.t === 'join:pending') opts.onPending && opts.onPending(m);

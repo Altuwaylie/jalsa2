@@ -74,7 +74,7 @@
     return [
       h('div', { class: tv ? 'tv-q' : 'pl-q card' }, v.q),
       h('div', { class: 'win-banner stage-in', style: tv ? '' : 'font-size:28px' }, J.icon('check-circle'), h('span', { dir: 'auto' }, right.text)),
-      h('div', { class: 'card center stage-in', style: '--d:.4s' + (tv ? ';font-size:.8em' : '') }, w ? [h('div', { class: 'h2' }, `${J.player(w.pid).name} خطفها!`), h('div', { class: 'muted' }, `${w.tries ? `بعد ${w.tries === 1 ? 'غلطة' : w.tries === 2 ? 'غلطتين' : w.tries + ' غلطات'}` : 'من أول محاولة'}، +${w.points} نقطة`)] : h('div', { class: 'h2' }, v.queue.length ? 'محد عرفها' : 'محد تجرأ يحجز')),
+      h('div', { class: 'card center stage-in', style: '--d:.4s' + (tv ? ';font-size:.8em' : '') }, w ? [h('div', { class: 'h2' }, `${J.player(w.pid).name} خطفها!`), h('div', { class: 'muted' }, `${w.tries ? `بعد ${w.tries === 1 ? 'غلطة' : w.tries === 2 ? 'غلطتين' : w.tries + ' غلطات'}` : 'من أول محاولة'}، +${w.points} ${w.points === 2 ? 'نقطتين' : w.points === 1 ? 'نقطة' : 'نقاط'}`)] : h('div', { class: 'h2' }, v.queue.length ? 'محد عرفها' : 'محد تجرأ يحجز')),
       v.queue.length ? h('div', { class: tv ? '' : 'card' }, line(v)) : null,
     ];
   }
@@ -85,9 +85,9 @@
       steps: [
         { icon: 'bell', text: 'اضغط «احجز» في أي وقت. اللي يحجز أول يجاوب أول، حتى لو حجز قبل يشوف السؤال.' },
         { icon: 'clock', text: 'لما يجي دورك عندك 3 ثواني بس تختار فيها الجواب.' },
-        { icon: 'x-circle', text: 'غلطت أو خلص وقتك؟ ينخصم منك. حجزت قبل السؤال تخسر النقاط كاملة، وبعده تخسر نصها.' },
+        { icon: 'x-circle', text: 'غلطت أو خلص وقتك؟ ينخصم منك. حجزت قبل السؤال تخسر نقطتين، وبعده نقطة وحدة.' },
       ],
-      win: 'من أول محاولة 100 نقطة، وكل غلطة قبلك تنقصها 20. واللي ما وصله الدور ما يخسر شي.',
+      win: 'من أول محاولة 3 نقاط، وبعد غلطة نقطتين، وبعدها نقطة. واللي ما وصله الدور ما يخسر شي.',
     },
     coach(v, role) {
       if (v.stage === 'reveal') return null;
@@ -96,7 +96,7 @@
         if (m.turn) return { text: 'دورك الآن! اختار الجواب', icon: 'alert', mine: true };
         if (m.out) return { text: 'راح دورك، شوف مين يخطفها', icon: 'eye' };
         if (m.booked) return { text: 'حجزت لك دور', sub: m.ahead ? `قدامك ${m.ahead}` : 'أنت الجاي، خلك جاهز', icon: 'check-circle' };
-        return v.stage === 'look' ? { text: 'تحس تعرفها؟ احجز قبل السؤال!', sub: 'بس لو غلطت تخسر النقاط كاملة', icon: 'bell' } : { text: 'احجز دورك قبلهم!', sub: 'الغلط ينقصك نص النقاط', icon: 'bell' };
+        return v.stage === 'look' ? { text: 'تحس تعرفها؟ احجز قبل السؤال!', sub: 'بس لو غلطت ينقصك نقطتين', icon: 'bell' } : { text: 'احجز دورك قبلهم!', sub: 'الغلط ينقصك نقطة', icon: 'bell' };
       }
       return v.stage === 'look' ? { text: 'شوفوا الأجوبة، والسؤال جاي', icon: 'bell' } : name ? { text: `الدور على ${name}`, icon: 'clock' } : { text: 'مين يحجز ويجاوب؟', icon: 'bell' };
     },

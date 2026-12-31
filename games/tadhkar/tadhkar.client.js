@@ -307,7 +307,7 @@
 
   /** لوحة الترتيب: كل ضغطة تحط البطاقة في الخانة الذهبية، والضغط على خانة مليانة يرجعها */
   function ordering(root, v0) {
-    const N = v0.total, hand = [...v0.me.hand]; let now = Math.max(0, hand.indexOf(null)), wait = null, sent = JSON.stringify(hand), over = false;
+    const N = v0.total, hand = [...v0.me.hand]; let now = hand.indexOf(null), wait = null, sent = JSON.stringify(hand), over = false;
     const seq = hand.map((_, i) => h('button', { type: 'button', class: 'tdk-s1', 'aria-label': `الخانة ${i + 1}`, onclick: () => slot(i) }));
     const cards = v0.me.deck.map((id) => h('button', { type: 'button', class: 'tdk-c', 'data-id': id, 'aria-label': 'بطاقة', onclick: () => tap(id) }, draw(id), h('span', { class: 'tdk-n' })));
     const done = h('button', { type: 'button', class: 'btn btn--primary', onclick: () => { if (!hand.includes(null)) push(true); } }, J.icon('check'), 'خلصت');
@@ -317,7 +317,7 @@
 
     const push = (fin) => { clearTimeout(wait); wait = null; const s = JSON.stringify(hand); if (over || (s === sent && !fin)) return; sent = s; if (fin) over = true; J.act('order', { order: hand, done: !!fin }); };
     const later = () => { if (!wait) wait = setTimeout(() => push(false), 600); };
-    const free = () => { const k = hand.indexOf(null, now); now = k >= 0 ? k : hand.indexOf(null); };
+    const free = () => { now = hand.indexOf(null); };                      // الجاية دايم في أصغر رقم فاضي
     function changed() {
       const empty = hand.flatMap((x, i) => (x ? [] : [i]));
       if (empty.length === 1) { hand[empty[0]] = v0.me.deck.find((x) => !hand.includes(x)); }       // آخر بطاقة ما لها إلا مكان واحد
@@ -326,11 +326,11 @@
     function tap(id) {
       if (over || skip) return;
       const at = hand.indexOf(id);
-      if (at >= 0) { hand[at] = null; now = at; J.sfx.play('tap'); paint(); later(); return; }
+      if (at >= 0) { hand[at] = null; free(); J.sfx.play('tap'); paint(); later(); return; }
       if (now < 0) return;
       hand[now] = id; J.sfx.play('pop'); changed();
     }
-    function slot(i) { if (over || skip) return; J.sfx.play('tap'); if (hand[i]) { hand[i] = null; later(); } now = i; paint(); }
+    function slot(i) { if (over || skip) return; J.sfx.play('tap'); if (hand[i]) { hand[i] = null; free(); later(); } else now = i; paint(); }
     function paint() {
       seq.forEach((el, i) => {
         const id = hand[i], k = (id || '-') + (i === now);
@@ -346,7 +346,7 @@
       const from = hand.indexOf(id), old = hand[i];
       if (from === i) return;
       if (from >= 0) hand[from] = old || null;
-      hand[i] = id; if (from < 0 || old === null) now = hand.indexOf(null, i); if (now < 0) now = hand.indexOf(null);
+      hand[i] = id;
       J.sfx.play('pop'); changed();
     };
     function drag(el, getId) {

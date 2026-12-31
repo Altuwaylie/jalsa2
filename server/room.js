@@ -4,6 +4,7 @@ const { GameSession } = require('./session');
 const { Tour, valid } = require('./tour');
 const { Ledger, computeTitles } = require('./ledger');
 const career = require('./career');
+const seen = require('./seen');
 const { boast } = require('./boast');
 const voice = require('./voice');
 const calls = require('./calls');
@@ -503,6 +504,7 @@ class Room {
   /* ───────── رسائل اللاعب ───────── */
   handlePlayer(p, msg) {
     switch (msg.t) {
+      case 'p:seen': seen.merge(p, String(msg.g), msg.h); return;
       case 'p:rename': {
         if (!this.canRename(p)) { this.toast(p.id, 'الهوست مقفل تعديل الأسماء', 'warn'); break; }
         const cfg = this.platform.players;

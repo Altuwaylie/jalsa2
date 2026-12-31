@@ -7,7 +7,7 @@ const BANK = require('./ajla.bank.json');
 
 module.exports = {
   gameName: 'عجلة الحروف',
-  rounds: 5,                       // كل جولة فئة مختلفة
+  rounds: 3,                       // كل جولة فئة مختلفة
   minPlayers: 2,
   gameWeight: 1,
 

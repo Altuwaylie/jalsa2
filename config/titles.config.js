@@ -1134,25 +1134,25 @@ module.exports = {
         {
           id: 'last',
           label: 'آخر العنقود',
-          desc: 'صار آخر واحد يبقى في 3 جولات أو أكثر',
+          desc: 'صار آخر واحد يبقى في جولتين أو أكثر',
           icon: 'crown', tone: 'pro', when: 'game', minPlayers: 3,
-          need: [{ stat: 'won', gte: 3 }],
+          need: [{ stat: 'won', gte: 2 }],
         },
         // آخر اللعبة: كلمات صحيحة 15 أو أكثر
         {
           id: 'dict',
           label: 'قاموس على رجلين',
-          desc: 'جاب 15 كلمة صحيحة أو أكثر في لعبة وحدة',
+          desc: 'جاب 10 كلمات صحيحة أو أكثر في لعبة وحدة',
           icon: 'book', tone: 'pro', when: 'game',
-          need: [{ stat: 'words', gte: 15 }],
+          need: [{ stat: 'words', gte: 10 }],
         },
         // آخر اللعبة: حروف صعبة لعبها 4 أو أكثر
         {
           id: 'hard',
           label: 'يحب الصعب',
-          desc: 'لعب 4 حروف صعبة أو أكثر',
+          desc: 'لعب 3 حروف صعبة أو أكثر',
           icon: 'mountain', tone: 'pro', when: 'game',
-          need: [{ stat: 'hard', gte: 4 }],
+          need: [{ stat: 'hard', gte: 3 }],
         },
         // في أي جولة: وقت الكلمة الصحيحة بالثواني 3 أو أقل
         {
@@ -1190,9 +1190,9 @@ module.exports = {
         {
           id: 'author',
           label: 'يألف كلمات',
-          desc: 'كتب 8 كلمات غلط أو أكثر',
+          desc: 'كتب 5 كلمات غلط أو أكثر',
           icon: 'quill', tone: 'oops', when: 'game',
-          need: [{ stat: 'wrong', gte: 8 }],
+          need: [{ stat: 'wrong', gte: 5 }],
         },
         // في أي جولة: كلمات طلعت غلط بعد الاعتراض 1 أو أكثر
         {
@@ -1206,9 +1206,9 @@ module.exports = {
         {
           id: 'firstout',
           label: 'أول ضحية',
-          desc: 'أول واحد يطلع في 3 جولات أو أكثر',
+          desc: 'أول واحد يطلع في جولتين أو أكثر',
           icon: 'ghost', tone: 'oops', when: 'game', minPlayers: 4,
-          need: [{ stat: 'firstOut', gte: 3 }],
+          need: [{ stat: 'firstOut', gte: 2 }],
         },
       ],
       // اللقب الثابت (يتجمع من كل الجلسات)

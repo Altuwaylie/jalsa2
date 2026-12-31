@@ -59,7 +59,7 @@ module.exports = {
     const worth = () => R.pointsByTry[Math.min(S.tries.length, R.pointsByTry.length - 1)];
     function miss(pid, optionId) {
       if (S.stage !== 'ask' || !S.turn || S.turn.pid !== pid) return;
-      const lost = Math.round(worth() * (S.blind.has(pid) ? R.penalty.blind : R.penalty.after));
+      const lost = Math.min(worth(), S.blind.has(pid) ? R.penalty.blind : R.penalty.after);
       S.tries.push({ pid, optionId, lost });
       if (lost) { ctx.award(pid, -lost); ctx.stat(pid, 'lost', lost); }
       ctx.stat(pid, optionId ? 'wrong' : 'timeout', 1);

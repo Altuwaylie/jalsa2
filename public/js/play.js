@@ -197,6 +197,7 @@
       joinMsg = { t: 'player:join', code, name: lastName(), token: m.token };
       history.replaceState(null, '', '/play?r=' + code);
       J.sfx.play('join');
+      for (const [g, x] of Object.entries(J.seen.all())) J.send({ t: 'p:seen', g, h: x });       // الأسئلة اللي مرت على هذا الجهاز
     },
     onPending: showPending,
     onRejected: (msg) => { joinMsg = null; showJoin(msg); },
